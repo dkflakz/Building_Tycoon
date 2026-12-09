@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>대건물주 : 건물주 키우기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+            display: ['"Black Han Sans"', '"Noto Sans KR"', 'sans-serif'],
+          },
+          boxShadow: {
+            toon: '0 4px 0 #1e293b',
+            toonSm: '0 2px 0 #1e293b',
+            toonLg: '0 8px 0 #1e293b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-toon-title {
+      font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .toon-border {
+      border: 2.5px solid #1e293b;
+    }
+
+    .toon-card {
+      border: 2.5px solid #1e293b;
+      box-shadow: 0 4px 0 #1e293b;
+    }
+
+    .toon-btn {
+      border: 2.5px solid #1e293b;
+      box-shadow: 0 4px 0 #1e293b;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .toon-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 #1e293b;
+    }
+
+    .toon-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #1e293b;
+    }
+
+    .toon-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: 0 2px 0 #475569;
+    }
+
+    @keyframes floatUpFade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 6px) scale(0.85);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -6px) scale(1.05);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -44px) scale(0.95);
+      }
+    }
+
+    .income-popup {
+      animation: floatUpFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    @keyframes walkerLeft {
+      0% { transform: translateX(100vw) scaleX(1); }
+      49.9% { transform: translateX(-12vw) scaleX(1); }
+      50% { transform: translateX(-12vw) scaleX(-1); }
+      100% { transform: translateX(100vw) scaleX(-1); }
+    }
+
+    @keyframes bobbing {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .walker-anim {
+      animation: walkerLeft var(--walk-duration, 24s) linear infinite;
+    }
+
+    .bob-anim {
+      animation: bobbing 0.65s ease-in-out infinite;
+    }
+
+    @keyframes cloudDrift {
+      0% { transform: translateX(-20%); }
+      100% { transform: translateX(120%); }
+    }
+
+    .cloud-anim {
+      animation: cloudDrift var(--cloud-speed, 55s) linear infinite;
+    }
+
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(148, 163, 184, 0.15);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(71, 85, 105, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-amber-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- ==================== 1. 상단 HUD (자산 및 월세일 상태 바) ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-[3px] border-slate-800 px-3 py-2.5 sm:px-5">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2.5">
+      <!-- 상단 1행: 타이틀 & 건물 등급 뱃지 + 유틸 버튼 -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-400 toon-card flex items-center justify-center text-xl shrink-0">
+            🏢
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="font-toon-title text-base sm:text-xl text-slate-900 leading-none truncate">
+                대건물주 : 건물주 키우기
+              </h1>
+              <span id="hud-grade-badge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-900 border-2 border-slate-800 whitespace-nowrap">
+                1등급 · 원룸 빌라
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 font-medium mt-1 truncate">
+              총 자산 가치: <span id="hud-net-worth" class="font-bold text-slate-800">₩1,200만</span> · 층수: <span id="hud-floors" class="font-bold text-slate-800">2층</span> · 품격: <span id="hud-prestige" class="font-bold text-rose-700">0점</span> · 배속: <span id="hud-speed-text" class="font-bold text-indigo-700">1x</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- 모바일/태블릿 퀵 액션 버튼 -->
+        <div class="flex lg:hidden items-center gap-1.5 shrink-0">
+          <button type="button" data-action="download-zip" class="p-2 rounded-xl bg-amber-300 hover:bg-amber-200 toon-btn text-sm leading-none" title="ZIP 실행패키지 다운로드">📦</button>
+          <button type="button" id="btn-sound-mobile" data-action="toggle-sound" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn text-sm leading-none" title="사운드 토글">🔊</button>
+          <button type="button" id="btn-theme-mobile" data-action="toggle-theme" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn text-sm leading-none" title="배경 시간대/테마">☀️</button>
+          <button type="button" data-action="save-game" class="p-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 toon-btn text-sm leading-none" title="저장">💾</button>
+          <button type="button" data-action="open-reset" class="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 toon-btn text-sm leading-none" title="초기화">🔄</button>
+        </div>
+
+        <!-- 데스크톱 유틸 버튼 -->
+        <div class="hidden lg:flex items-center gap-1.5 shrink-0">
+          <button type="button" data-action="download-zip" class="px-2.5 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 toon-btn text-xs font-black whitespace-nowrap" title="실행 가능한 ZIP 패키지 다운로드">
+            📦 ZIP 다운로드
+          </button>
+          <button type="button" id="btn-sound-desktop" data-action="toggle-sound" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn text-xs font-bold whitespace-nowrap" title="사운드 효과 ON/OFF">
+            🔊 소리
+          </button>
+          <button type="button" id="btn-theme-desktop" data-action="toggle-theme" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn text-xs font-bold whitespace-nowrap" title="낮/노을/야경 테마 전환">
+            ☀️ 낮
+          </button>
+          <button type="button" data-action="save-game" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 toon-btn text-xs font-bold whitespace-nowrap" title="수동 저장">
+            💾 저장
+          </button>
+          <button type="button" data-action="open-reset" class="px-2.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 toon-btn text-xs font-bold whitespace-nowrap" title="게임 초기화">
+            🔄 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 상단 2행: 핵심 재화 & 월세일 지표 바 (항상 균등 2열/4열 그리드) -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <!-- 보유 현금 -->
+        <div class="bg-amber-100/90 rounded-2xl px-3 py-1.5 toon-border flex flex-col justify-center min-w-0">
+          <span class="text-[10px] font-bold text-amber-900/75 uppercase tracking-wider truncate">보유 현금</span>
+          <span id="hud-cash" class="text-sm sm:text-base font-black text-slate-900 tabular-nums truncate">₩1,200만</span>
+        </div>
+
+        <!-- 월세일 정산 예정액 -->
+        <div class="bg-emerald-100/90 rounded-2xl px-3 py-1.5 toon-border flex flex-col justify-center min-w-0">
+          <span class="text-[10px] font-bold text-emerald-900/75 uppercase tracking-wider truncate">예상 월세 정산액</span>
+          <div class="flex items-baseline gap-1 min-w-0">
+            <span id="hud-monthly-rent" class="text-sm sm:text-base font-black text-emerald-800 tabular-nums truncate">+₩270만</span>
+            <span class="text-[10px] font-bold text-emerald-700/80 shrink-0">/ 월세일</span>
+          </div>
+        </div>
+
+        <!-- 세입자 만족도 & 공실률 -->
+        <div class="bg-sky-100/90 rounded-2xl px-3 py-1.5 toon-border flex flex-col justify-center min-w-0">
+          <span class="text-[10px] font-bold text-sky-900/75 uppercase tracking-wider truncate">만족도 / 공실률</span>
+          <div class="flex items-center gap-1 min-w-0">
+            <span id="hud-happiness" class="text-sm sm:text-base font-black text-sky-900 tabular-nums">85%</span>
+            <span class="text-xs font-extrabold text-slate-500">/</span>
+            <span id="hud-vacancy" class="text-xs sm:text-sm font-black text-purple-900 tabular-nums">0%</span>
+          </div>
+        </div>
+
+        <!-- 월세일 게이지 & 배속 컨트롤 -->
+        <div class="bg-purple-100/90 rounded-2xl px-3 py-1.5 toon-border flex flex-col justify-center min-w-0">
+          <div class="flex items-center justify-between gap-1 text-[10px] font-black text-purple-950">
+            <span id="hud-cycle-label" class="truncate">1회차 월세일</span>
+            <span id="hud-payday-remain" class="tabular-nums shrink-0">30.0초 (0%)</span>
+          </div>
+          <div class="w-full h-2.5 bg-white rounded-full border border-slate-800 overflow-hidden mt-1">
+            <div id="hud-payday-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-75" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-end gap-1 mt-1">
+            <button type="button" data-action="set-speed" data-speed="1" class="speed-btn px-2 py-0.5 rounded bg-amber-400 text-slate-900 border border-slate-800 text-[10px] font-black leading-none">1x</button>
+            <button type="button" data-action="set-speed" data-speed="2" class="speed-btn px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-800 text-[10px] font-black leading-none">2x</button>
+            <button type="button" data-action="set-speed" data-speed="5" class="speed-btn px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-800 text-[10px] font-black leading-none">5x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 랜덤 돌발 이벤트 알림 배너 ==================== -->
+  <div id="event-banner-wrap" class="max-w-7xl w-full mx-auto px-3 sm:px-5 pt-2.5 hidden">
+    <div id="event-banner" class="bg-amber-300 toon-card rounded-2xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="event-banner-icon" class="text-2xl shrink-0">⚡</span>
+        <div class="min-w-0">
+          <span class="text-[11px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 mr-1.5">돌발 이벤트</span>
+          <span id="event-banner-title" class="font-extrabold text-sm sm:text-base text-slate-900"></span>
+          <p id="event-banner-desc" class="text-xs text-slate-800 font-medium truncate"></p>
+        </div>
+      </div>
+      <button type="button" data-action="reopen-event" class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 toon-btn text-xs font-black text-slate-900 shrink-0 self-end sm:self-center whitespace-nowrap">
+        선택지 보기 →
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 메인 컨텐츠 영역 (좌: 건물 스테이지 / 우: 관리 패널) ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start overflow-x-hidden">
+
+    <!-- [좌측 7열] 인터랙티브 건물 비주얼 스테이지 -->
+    <section class="lg:col-span-7 flex flex-col gap-3 min-w-0">
+      <div id="sky-stage" class="relative w-full rounded-3xl toon-card overflow-hidden transition-colors duration-700 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-100 min-h-[470px] sm:min-h-[560px] flex flex-col justify-between">
+
+        <!-- 배경 장식: 구름 & 태양/달 -->
+        <div class="absolute inset-0 pointer-events-none overflow-hidden">
+          <div id="celestial-body" class="absolute top-6 right-7 w-12 h-12 rounded-full bg-amber-300 border-2 border-amber-500/40 shadow-lg transition-all duration-700"></div>
+          <div class="cloud-anim absolute top-10 left-0 opacity-85" style="--cloud-speed: 62s;">
+            <div class="w-24 h-7 bg-white rounded-full relative">
+              <div class="w-10 h-10 bg-white rounded-full absolute -top-4 left-3"></div>
+              <div class="w-8 h-8 bg-white rounded-full absolute -top-3 left-11"></div>
+            </div>
+          </div>
+          <div class="cloud-anim absolute top-24 left-0 opacity-70" style="--cloud-speed: 85s; animation-delay: -28s;">
+            <div class="w-20 h-6 bg-white rounded-full relative">
+              <div class="w-8 h-8 bg-white rounded-full absolute -top-3 left-3"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 스테이지 상단 안내 & 건물 두드리기 -->
+        <div class="relative z-10 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl toon-border text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <span>📅</span>
+            <span>평상시 초당 수익 없음 · <strong>월세일(100%)</strong>마다 일괄 정산!</span>
+          </div>
+          <button type="button" data-action="tap-building" class="px-3.5 py-1.5 rounded-2xl bg-amber-400 hover:bg-amber-300 toon-btn text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
+            <span>💰</span>
+            <span>건물 두드리기 (+<span id="tap-bonus-preview">₩25만</span>)</span>
+          </button>
+        </div>
+
+        <!-- 중앙 건물 조립 영역 (옥상 -> 층들 -> 도로) -->
+        <div class="relative z-10 flex-1 flex flex-col items-center justify-end px-3 pt-4">
+          <div id="popup-layer" class="absolute inset-0 pointer-events-none z-30"></div>
+
+          <div id="building-container" class="w-full max-w-[440px] flex flex-col items-center transition-all duration-300">
+            <!-- 옥상 -->
+            <div id="rooftop-element" data-action="rooftop-click" class="cursor-pointer w-[92%] bg-slate-700 hover:bg-slate-600 text-white rounded-t-2xl toon-border border-b-0 px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-bold transition min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span id="rooftop-icon" class="shrink-0">🌿</span>
+                <span id="rooftop-label" class="truncate">옥상 정원 & 태양광</span>
+              </div>
+              <span id="rooftop-buff" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[11px] shrink-0 whitespace-nowrap">월세 +5%</span>
+            </div>
+
+            <!-- 층별 리스트 -->
+            <div id="floors-stack" class="w-full flex flex-col bg-white toon-border overflow-hidden"></div>
+          </div>
+
+          <!-- 도로 & 보행자 레이어 -->
+          <div class="w-full mt-0 relative h-14 bg-slate-700 border-t-[3px] border-slate-900 flex items-center overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-2.5 bg-stone-300 border-b-2 border-slate-800"></div>
+            <div class="w-full border-b-2 border-dashed border-amber-300/70 mt-2"></div>
+            <div id="walkers-layer" class="absolute inset-0 pointer-events-none"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 전담 비서 브리핑 바 -->
+      <div id="secretary-briefing-bar" class="bg-indigo-50 rounded-2xl toon-card px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="sec-bar-avatar" class="w-10 h-10 rounded-xl bg-white toon-border flex items-center justify-center shrink-0 overflow-hidden"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="sec-bar-name" class="text-xs font-black text-indigo-950">전담 비서 미배정</span>
+              <span id="sec-bar-duty" class="px-2 py-0.5 rounded-full bg-indigo-200 border border-slate-800 text-[10px] font-black text-indigo-950 whitespace-nowrap">비서실 대기</span>
+            </div>
+            <p id="sec-bar-quote" class="text-xs text-slate-700 font-semibold truncate mt-0.5">
+              비서실 탭에서 전담 비서를 채용하면 월세 정산·임대료 협상·호감도 보너스를 받을 수 있습니다!
+            </p>
+          </div>
+        </div>
+        <button type="button" data-action="secretary-briefing" class="px-3 py-1.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 toon-btn text-xs font-black text-slate-900 shrink-0 whitespace-nowrap">
+          💬 브리핑
+        </button>
+      </div>
+
+      <!-- 하단 실시간 로그 / 토스트 메시지 바 -->
+      <div class="bg-white rounded-2xl toon-card px-3.5 py-2.5 flex items-center justify-between gap-3 min-w-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[11px] font-black shrink-0">알림</span>
+          <p id="live-ticker" class="text-xs sm:text-sm font-bold text-slate-700 truncate">
+            환영합니다! 세입자를 입점시키고 월세일 정산으로 건물을 키워보세요.
+          </p>
+        </div>
+        <span id="save-status-text" class="text-[11px] font-semibold text-slate-400 shrink-0 whitespace-nowrap">자동저장 활성</span>
+      </div>
+    </section>
+
+    <!-- [우측 5열] 관리 패널 (6탭 구성: 증축, 세입자, 비서실, 쇼핑몰, 투자·승급, 업적) -->
+    <section class="lg:col-span-5 bg-white rounded-3xl toon-card overflow-hidden flex flex-col min-h-[520px] lg:min-h-[650px] min-w-0">
+      <div class="grid grid-cols-3 sm:grid-cols-6 border-b-[2.5px] border-slate-800 bg-slate-100 p-1.5 gap-1">
+        <button type="button" data-action="switch-tab" data-tab="build" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 bg-amber-400 text-slate-900 toon-border whitespace-nowrap">
+          <span>🏗️</span>
+          <span>증축</span>
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="tenants" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap">
+          <span>🏪</span>
+          <span>세입자</span>
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="secretary" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap">
+          <span>💼</span>
+          <span>비서실</span>
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="shop" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap">
+          <span>🛍️</span>
+          <span>쇼핑몰</span>
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="invest" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap">
+          <span>📈</span>
+          <span>투자·승급</span>
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="achievements" class="tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap">
+          <span>🏆</span>
+          <span>업적</span>
+        </button>
+      </div>
+
+      <div id="tab-content" class="p-3 sm:p-4 flex-1 overflow-y-auto max-h-[700px] space-y-3.5 min-w-0"></div>
+    </section>
+  </main>
+
+  <!-- ==================== 층 상세 관리 모달 ==================== -->
+  <div id="floor-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-3">
+    <div class="bg-white rounded-3xl toon-card max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3">
+        <div>
+          <span id="fm-badge" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-200 text-slate-900 border border-slate-800">1층</span>
+          <h3 id="fm-title" class="font-toon-title text-xl text-slate-900 mt-1">층 상세 정보</h3>
+        </div>
+        <button type="button" data-action="close-floor-modal" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn font-black text-slate-700">✕</button>
+      </div>
+      <div id="fm-body" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 랜덤 돌발 이벤트 선택 모달 ==================== -->
+  <div id="event-modal" class="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs hidden items-center justify-center p-3">
+    <div class="bg-white rounded-3xl toon-card max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center gap-3">
+        <div id="em-icon" class="w-12 h-12 rounded-2xl bg-amber-300 toon-card flex items-center justify-center text-2xl shrink-0">⚡</div>
+        <div>
+          <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300">돌발 이벤트 발생!</span>
+          <h3 id="em-title" class="font-toon-title text-xl text-slate-900 mt-0.5">이벤트 제목</h3>
+        </div>
+      </div>
+      <p id="em-desc" class="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-2xl border border-slate-200"></p>
+      <div id="em-choices" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 초기화 확인 모달 ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-3">
+    <div class="bg-white rounded-3xl toon-card max-w-sm w-full p-5 space-y-4 text-center">
+      <div class="text-4xl">⚠️</div>
+      <h3 class="font-toon-title text-xl text-slate-900">처음부터 다시 시작할까요?</h3>
+      <p class="text-xs sm:text-sm text-slate-600">
+        저장된 건물, 세입자, 비서, 쇼핑 아이템, 현금, 업적 데이터가 모두 삭제되고 1등급 원룸 빌라부터 새로 시작합니다.
+      </p>
+      <div class="flex gap-2.5 justify-center pt-1">
+        <button type="button" data-action="close-reset" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 toon-btn font-black text-sm">취소</button>
+        <button type="button" data-action="confirm-reset" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white toon-btn font-black text-sm">초기화하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 사운드 엔진 (Web Audio API)
+       ========================================================================= */
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
+        if (!enabled) return;
+        const c = ensureCtx();
+        if (!c) return;
+        try {
+          const now = c.currentTime + delay;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (_) {}
+      }
+
+      return {
+        toggle: () => {
+          enabled = !enabled;
+          if (enabled) SoundFX.click();
+          return enabled;
+        },
+        click: () => playTone(520, 0.07, 'triangle', 0.06),
+        coin: () => {
+          playTone(987.77, 0.09, 'sine', 0.07, 0);
+          playTone(1318.51, 0.14, 'sine', 0.07, 0.06);
+        },
+        build: () => {
+          playTone(261.63, 0.11, 'square', 0.045, 0);
+          playTone(329.63, 0.11, 'square', 0.045, 0.08);
+          playTone(392.00, 0.18, 'triangle', 0.06, 0.16);
+        },
+        upgrade: () => {
+          playTone(440, 0.09, 'triangle', 0.06, 0);
+          playTone(554.37, 0.09, 'triangle', 0.06, 0.07);
+          playTone(659.25, 0.16, 'triangle', 0.07, 0.14);
+        },
+        eventAlert: () => {
+          playTone(587.33, 0.12, 'sawtooth', 0.04, 0);
+          playTone(440, 0.16, 'sawtooth', 0.04, 0.12);
+        },
+        achievement: () => {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(f, 0.14, 'triangle', 0.065, idx * 0.08);
+          });
+        }
+      };
+    })();
+
+    /* =========================================================================
+       2. 한국식 단위 포맷터 (만, 억, 조, 경)
+       ========================================================================= */
+    function formatKRW(amount, showPlus = false) {
+      if (!Number.isFinite(amount)) amount = 0;
+      const sign = amount < 0 ? '-' : (showPlus && amount > 0 ? '+' : '');
+      const abs = Math.abs(amount);
+
+      const KYUNG = 1e16;
+      const JO = 1e12;
+      const EOK = 1e8;
+      const MAN = 1e4;
+
+      if (abs >= KYUNG) {
+        const k = Math.floor(abs / KYUNG);
+        const j = Math.floor((abs % KYUNG) / JO);
+        return `${sign}₩${k.toLocaleString()}경${j > 0 ? ' ' + j + '조' : ''}`;
+      }
+      if (abs >= JO) {
+        const j = Math.floor(abs / JO);
+        const e = Math.floor((abs % JO) / EOK);
+        return `${sign}₩${j.toLocaleString()}조${e > 0 ? ' ' + e + '억' : ''}`;
+      }
+      if (abs >= EOK) {
+        const e = Math.floor(abs / EOK);
+        const m = Math.floor((abs % EOK) / MAN);
+        return `${sign}₩${e.toLocaleString()}억${m > 0 ? ' ' + m.toLocaleString() + '만' : ''}`;
+      }
+      if (abs >= MAN) {
+        const m = Math.floor(abs / MAN);
+        const r = Math.floor(abs % MAN);
+        return `${sign}₩${m.toLocaleString()}만${r > 0 ? ' ' + r.toLocaleString() : ''}`;
+      }
+      return `${sign}₩${Math.round(abs).toLocaleString()}`;
+    }
+
+    /* =========================================================================
+       3. 마스터 데이터 (건물 등급, 세입자, 비서 시스템, 쇼핑 시스템, 투자, 이벤트, 업적)
+       ========================================================================= */
+    const PAYDAY_SECONDS = 30;
+
+    const BUILDING_GRADES = [
+      { grade: 1, name: '원룸 빌라', minFloors: 1, reqNetWorth: 0, mult: 1.0, badgeColor: 'bg-amber-100 text-amber-900' },
+      { grade: 2, name: '상가주택', minFloors: 3, reqNetWorth: 180000000, mult: 1.35, badgeColor: 'bg-emerald-100 text-emerald-900' },
+      { grade: 3, name: '오피스 빌딩', minFloors: 6, reqNetWorth: 1800000000, mult: 1.85, badgeColor: 'bg-sky-100 text-sky-900' },
+      { grade: 4, name: '스카이 타워', minFloors: 10, reqNetWorth: 25000000000, mult: 2.6, badgeColor: 'bg-purple-100 text-purple-900' },
+      { grade: 5, name: '글로벌 랜드마크', minFloors: 15, reqNetWorth: 350000000000, mult: 3.8, badgeColor: 'bg-rose-100 text-rose-900' }
+    ];
+
+    const TENANT_TYPES = [
+      {
+        id: 'convenience',
+        name: '24시 동네 편의점',
+        icon: '🏪',
+        category: '생활밀착',
+        baseMonthlyRent: 950000,
+        depositCost: 2200000,
+        unlockGrade: 1,
+        happinessDelta: 3,
+        payReliability: 0.96,
+        bonusChance: 0.08,
+        bonusMult: 1.18,
+        traits: ['납부 안정 96%', '심야 조명 밝음', '기본 생활 편의↑'],
+        color: 'bg-emerald-100',
+        desc: '연체 걱정 거의 없이 매 월세일마다 꼬박꼬박 월세를 내는 든든한 세입자입니다.'
+      },
+      {
+        id: 'creator_studio',
+        name: '1인 크리에이터 작업실',
+        icon: '🎬',
+        category: '미디어',
+        baseMonthlyRent: 1350000,
+        depositCost: 3000000,
+        unlockGrade: 1,
+        happinessDelta: -1,
+        payReliability: 0.84,
+        bonusChance: 0.24,
+        bonusMult: 1.45,
+        traits: ['바이럴 시 보너스 +45%', '심야 편집 소음 주의', '변동성 높음'],
+        color: 'bg-violet-100',
+        desc: '영상 조회수가 터지는 달엔 팁을 두둑히 얹어주지만, 비수기엔 연체 위험이 있습니다.'
+      },
+      {
+        id: 'cafe',
+        name: '감성 로스터리 카페',
+        icon: '☕',
+        category: 'F&B',
+        baseMonthlyRent: 2100000,
+        depositCost: 5200000,
+        unlockGrade: 1,
+        happinessDelta: 6,
+        payReliability: 0.93,
+        bonusChance: 0.14,
+        bonusMult: 1.25,
+        traits: ['건물 만족도 +6', '주말 손님 유입', '로스팅 향기 프리미엄'],
+        color: 'bg-amber-100',
+        desc: '건물 분위기를 화사하게 살려주며 다른 층 세입자들의 만족도까지 끌어올립니다.'
+      },
+      {
+        id: 'bakery',
+        name: '소금빵 오픈런 베이커리',
+        icon: '🥐',
+        category: 'F&B',
+        baseMonthlyRent: 4600000,
+        depositCost: 11500000,
+        unlockGrade: 2,
+        happinessDelta: 8,
+        payReliability: 0.94,
+        bonusChance: 0.20,
+        bonusMult: 1.30,
+        traits: ['오픈런 대박 +30%', '만족도 +8', '상권 활성화'],
+        color: 'bg-orange-100',
+        desc: '아침마다 줄이 늘어서는 동네 명물 빵집으로 매진 행진 시 보너스 정산을 줍니다.'
+      },
+      {
+        id: 'fitness',
+        name: '부티크 필라테스 & PT',
+        icon: '🏋️',
+        category: '웰니스',
+        baseMonthlyRent: 11000000,
+        depositCost: 26000000,
+        unlockGrade: 2,
+        happinessDelta: 7,
+        payReliability: 0.98,
+        bonusChance: 0.10,
+        bonusMult: 1.20,
+        traits: ['초안정 납부 98%', '회원권 갱신 시즌 보너스', '깔끔한 시설 유지'],
+        color: 'bg-cyan-100',
+        desc: '회원권 선결제 구조 덕분에 현금 흐름이 탄탄해 연체가 거의 발생하지 않습니다.'
+      },
+      {
+        id: 'startup',
+        name: 'AI 게임·테크 스타트업',
+        icon: '💻',
+        category: '오피스',
+        baseMonthlyRent: 29000000,
+        depositCost: 68000000,
+        unlockGrade: 3,
+        happinessDelta: 5,
+        payReliability: 0.86,
+        bonusChance: 0.28,
+        bonusMult: 1.55,
+        traits: ['출시 대박 시 +55%', '투자 유치 보너스', '자금난 시 일부 연체'],
+        color: 'bg-indigo-100',
+        desc: '신작 흥행이나 투자 유치가 성사되는 월세일에는 엄청난 인센티브를 지급합니다.'
+      },
+      {
+        id: 'flagship',
+        name: '글로벌 패션 플래그십',
+        icon: '🛍️',
+        category: '리테일',
+        baseMonthlyRent: 82000000,
+        depositCost: 190000000,
+        unlockGrade: 4,
+        happinessDelta: 10,
+        payReliability: 0.97,
+        bonusChance: 0.16,
+        bonusMult: 1.32,
+        traits: ['외관 가치 상승', '만족도 +10', '시즌 컬렉션 보너스'],
+        color: 'bg-pink-100',
+        desc: '건물을 랜드마크급 핫플레이스로 만들어주는 대형 브랜드 플래그십 매장입니다.'
+      },
+      {
+        id: 'lounge',
+        name: 'VIP 스카이 다이닝 & 라운지',
+        icon: '🥂',
+        category: '럭셔리',
+        baseMonthlyRent: 240000000,
+        depositCost: 550000000,
+        unlockGrade: 5,
+        happinessDelta: 14,
+        payReliability: 0.99,
+        bonusChance: 0.22,
+        bonusMult: 1.40,
+        traits: ['최고급 앵커 테넌트', '납부 안정 99%', '만족도 +14'],
+        color: 'bg-purple-100',
+        desc: '상위 1% VIP 고객들이 찾는 프라이빗 라운지로 초고액 월세를 안정적으로 납부합니다.'
+      }
+    ];
+
+    /* ==================== 비서 시스템 마스터 데이터 ==================== */
+    const SECRETARIES = [
+      {
+        id: 'seoyeonha',
+        name: '서연하 수석비서',
+        role: '임대 정산 · 세입자 케어',
+        hireCost: 4500000,
+        baseLevelCost: 3500000,
+        baseRentBonusPct: 10,
+        perLevelRentPct: 3,
+        baseTapBonusPct: 15,
+        happinessBonus: 5,
+        reliabilityBonus: 0.03,
+        bg: 'bg-indigo-100',
+        avatarSvg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="14" fill="#e0e7ff"/><circle cx="32" cy="24" r="12" fill="#fde68a"/><path d="M18 24c0-10 28-10 28 0v8c-2-5-6-7-14-7s-12 2-14 7z" fill="#312e81"/><circle cx="28" cy="24" r="1.5" fill="#1e293b"/><circle cx="36" cy="24" r="1.5" fill="#1e293b"/><path d="M29 29q3 3 6 0" stroke="#e11d48" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M16 56c2-11 30-11 32 0" fill="#4338ca"/><polygon points="32,42 29,52 35,52" fill="#f8fafc"/></svg>`,
+        quotes: [
+          '회장님, 이번 월세일 정산 명세서와 세입자 민원 내역을 깔끔하게 정리해 두었습니다.',
+          '만족도가 높을수록 세입자들의 연체율이 줄어들고 보너스 정산 확률이 올라갑니다.',
+          '쇼핑몰에서 품격 아이템을 장착하시면 건물 브랜드 가치와 임대 협상력이 함께 상승합니다!'
+        ]
+      },
+      {
+        id: 'kangdojin',
+        name: '강도진 실장',
+        role: '임대료 협상 · 수익 극대화',
+        hireCost: 22000000,
+        baseLevelCost: 15000000,
+        baseRentBonusPct: 18,
+        perLevelRentPct: 4.5,
+        baseTapBonusPct: 30,
+        happinessBonus: 3,
+        reliabilityBonus: 0.02,
+        bg: 'bg-amber-100',
+        avatarSvg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="14" fill="#fef3c7"/><circle cx="32" cy="25" r="12" fill="#fcd34d"/><path d="M20 21c2-9 22-9 24 0-4-3-18-3-24 0z" fill="#1e293b"/><rect x="24" y="22" width="6" height="4" rx="1" fill="none" stroke="#1e293b" stroke-width="1.5"/><rect x="34" y="22" width="6" height="4" rx="1" fill="none" stroke="#1e293b" stroke-width="1.5"/><line x1="30" y1="24" x2="34" y2="24" stroke="#1e293b" stroke-width="1.5"/><path d="M29 30h6" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/><path d="M15 56c3-12 31-12 34 0" fill="#1e293b"/><polygon points="32,42 30,54 34,54" fill="#f59e0b"/></svg>`,
+        quotes: [
+          '주변 상권 시세를 분석한 결과, 우리 건물의 임대료 협상 우위가 확실합니다!',
+          '건물 두드리기(현장 순찰) 시 추가 부수입 협상까지 제가 직접 챙기겠습니다.',
+          '층수 증축과 등급 승급 타이밍을 잡으면 자산 가치가 폭발적으로 뜁니다.'
+        ]
+      },
+      {
+        id: 'baekseola',
+        name: '백설아 총괄비서',
+        role: 'VIP 의전 · 랜드마크 경영',
+        hireCost: 95000000,
+        baseLevelCost: 55000000,
+        baseRentBonusPct: 28,
+        perLevelRentPct: 6,
+        baseTapBonusPct: 45,
+        happinessBonus: 9,
+        reliabilityBonus: 0.05,
+        bg: 'bg-rose-100',
+        avatarSvg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" rx="14" fill="#ffe4e6"/><circle cx="32" cy="24" r="12" fill="#fde68a"/><path d="M17 26c0-12 30-12 30 0v13c-3-6-5-11-15-11s-12 5-15 11z" fill="#881337"/><circle cx="28" cy="24" r="1.5" fill="#1e293b"/><circle cx="36" cy="24" r="1.5" fill="#1e293b"/><path d="M29 29q3 2.5 6 0" stroke="#be123c" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M16 56c2-11 30-11 32 0" fill="#9f1239"/><circle cx="32" cy="45" r="2.5" fill="#fde047"/></svg>`,
+        quotes: [
+          '대건물주님, 상위 1% VIP 테넌트들과 시그니처 쇼핑 컬렉션이 완벽히 조화를 이루고 있습니다.',
+          '전 층 연체율이 최소화되도록 프리미엄 컨시어지 프로토콜을 가동 중입니다.',
+          '글로벌 랜드마크 도약까지 제가 빈틈없이 보좌하겠습니다.'
+        ]
+      }
+    ];
+
+    const SECRETARY_DUTIES = [
+      { id: 'rent', label: '월세 정산 보좌', desc: '월세일 정산 보너스 +8%', rentExtraPct: 8, tapExtraPct: 0, happyExtra: 0 },
+      { id: 'patrol', label: '현장 순찰 강화', desc: '건물 두드리기 수익 +40%', rentExtraPct: 0, tapExtraPct: 40, happyExtra: 0 },
+      { id: 'care', label: '세입자 VIP 케어', desc: '건물 만족도 +7% & 연체 방지', rentExtraPct: 0, tapExtraPct: 0, happyExtra: 7 }
+    ];
+
+    /* ==================== 쇼핑 시스템 마스터 데이터 ==================== */
+    const SHOP_CATEGORIES = [
+      { id: 'all', name: '전체' },
+      { id: 'facility', name: '건물설비' },
+      { id: 'luxury', name: '럭셔리' },
+      { id: 'vip', name: 'VIP의전' },
+      { id: 'signature', name: '시그니처' }
+    ];
+
+    const SHOP_ITEMS = [
+      {
+        id: 'smart_kiosk',
+        name: 'AI 스마트 무인 로비 키오스크',
+        icon: '🖥️',
+        category: 'facility',
+        slot: 'facility',
+        slotLabel: '설비 슬롯',
+        price: 3800000,
+        rentBonusPct: 6,
+        happinessBonus: 3,
+        prestige: 15,
+        assetValue: 5000000,
+        desc: '방문객 안내와 택배·출입 관리를 자동화해 건물 편의성과 월세 가치를 높입니다.'
+      },
+      {
+        id: 'italian_espresso_bar',
+        name: '입주민 전용 이탈리아 에스프레소 머신',
+        icon: '☕',
+        category: 'facility',
+        slot: 'facility',
+        slotLabel: '설비 슬롯',
+        price: 11000000,
+        rentBonusPct: 10,
+        happinessBonus: 6,
+        prestige: 35,
+        assetValue: 14000000,
+        desc: '로비 라운지에 무료 스페셜티 커피를 제공해 세입자 만족도를 크게 끌어올립니다.'
+      },
+      {
+        id: 'swiss_tourbillon',
+        name: '스위스 리미티드 투르비옹 시계',
+        icon: '⌚',
+        category: 'luxury',
+        slot: 'fashion',
+        slotLabel: '품격 슬롯',
+        price: 18000000,
+        rentBonusPct: 12,
+        happinessBonus: 2,
+        prestige: 60,
+        assetValue: 22000000,
+        desc: '대건물주의 안목과 신뢰도를 상징하는 하이엔드 워치로 계약 협상력을 높입니다.'
+      },
+      {
+        id: 'bespoke_suit',
+        name: '사빌로우 비스포크 캐시미어 수트',
+        icon: '🤵',
+        category: 'luxury',
+        slot: 'fashion',
+        slotLabel: '품격 슬롯',
+        price: 45000000,
+        rentBonusPct: 18,
+        happinessBonus: 4,
+        prestige: 120,
+        assetValue: 52000000,
+        desc: '장인이 한 땀씩 재단한 맞춤 수트로 대기업 임원·VIP 세입자 유치 시 품격을 더합니다.'
+      },
+      {
+        id: 'chauffeur_sedan',
+        name: '의전용 플래그십 리무진 세단',
+        icon: '🚘',
+        category: 'vip',
+        slot: 'vehicle',
+        slotLabel: '의전 슬롯',
+        price: 85000000,
+        rentBonusPct: 22,
+        happinessBonus: 5,
+        prestige: 220,
+        assetValue: 95000000,
+        desc: 'VIP 세입자 픽업과 주요 부동산 미팅을 품격 있게 수행하는 쇼퍼드리븐 세단입니다.'
+      },
+      {
+        id: 'helipad_shuttle',
+        name: '도심 프라이빗 헬기 전세 멤버십',
+        icon: '🚁',
+        category: 'vip',
+        slot: 'vehicle',
+        slotLabel: '의전 슬롯',
+        price: 260000000,
+        rentBonusPct: 32,
+        happinessBonus: 7,
+        prestige: 520,
+        assetValue: 290000000,
+        desc: '초고액 자산가와 글로벌 브랜드 대표들을 건물로 직접 모시는 VIP 항공 의전권입니다.'
+      },
+      {
+        id: 'media_facade',
+        name: '초대형 3D 아나모픽 미디어 파사드',
+        icon: '🎆',
+        category: 'signature',
+        slot: 'landmark',
+        slotLabel: '랜드마크 슬롯',
+        price: 420000000,
+        rentBonusPct: 40,
+        happinessBonus: 9,
+        prestige: 900,
+        assetValue: 480000000,
+        desc: '건물 외벽 전체를 화려한 미디어 아트로 수놓아 도시 대표 명소로 탈바꿈시킵니다.'
+      },
+      {
+        id: 'golden_landmark_key',
+        name: '황금 마스터 키 & 대건물주 명예 훈장',
+        icon: '👑',
+        category: 'signature',
+        slot: 'landmark',
+        slotLabel: '랜드마크 슬롯',
+        price: 1200000000,
+        rentBonusPct: 60,
+        happinessBonus: 12,
+        prestige: 2500,
+        assetValue: 1500000000,
+        desc: '전설적인 대건물주에게만 허락된 상징물로 건물 전체 임대 수익을 비약적으로 상승시킵니다.'
+      }
+    ];
+
+    const INVESTMENTS = [
+      {
+        id: 'ad_campaign',
+        name: 'SNS 핫플 바이럴 캠페인',
+        icon: '📱',
+        costBase: 4000000,
+        buffText: '다음 월세 정산액 +35%',
+        applyBuff: (s) => { s.nextPaydayBonusMult = Math.max(s.nextPaydayBonusMult || 1, 1.35); },
+        desc: '돌아오는 월세일 정산 금액에 1.35배 홍보 보너스를 적용합니다.'
+      },
+      {
+        id: 'reits_fund',
+        name: '도시개발 리츠(REITs) 단기 투자',
+        icon: '📊',
+        costBase: 12000000,
+        buffText: '즉시 투자금의 1.55배 회수',
+        instantReturnMult: 1.55,
+        desc: '시장 분석을 통해 단기 시세차익을 즉시 현금화합니다.'
+      },
+      {
+        id: 'concierge_service',
+        name: '입주민 컨시어지 & 시설 점검',
+        icon: '🛡️',
+        costBase: 22000000,
+        buffText: '만족도 +12 & 연체 방지 강화',
+        applyBuff: (s) => {
+          s.happinessBoost = Math.min(30, (s.happinessBoost || 0) + 12);
+          s.reliabilityBoost = Math.min(0.10, (s.reliabilityBoost || 0) + 0.04);
+        },
+        desc: '세입자 만족도를 높이고 월세일 연체 확률을 크게 낮춥니다.'
+      }
+    ];
+
+    const RANDOM_EVENTS = [
+      {
+        id: 'vip_tenant',
+        icon: '🌟',
+        title: '유명 인플루언서 팝업스토어 문의!',
+        desc: '구독자 150만 유튜버가 이번 주 주말 건물 1층에서 팝업 이벤트를 열고 싶다고 제안했습니다.',
+        choices: [
+          {
+            label: '대관 계약 체결 (즉시 대관료 +월세 60% & 만족도 +6%)',
+            effect: (s) => {
+              const bonus = Math.max(1500000, Math.floor(getTotalMonthlyRent(s) * 0.6));
+              s.cash += bonus;
+              s.happinessBoost = Math.min(30, (s.happinessBoost || 0) + 6);
+              s.eventsResolved = (s.eventsResolved || 0) + 1;
+              return `팝업 대관료 ${formatKRW(bonus)}을 즉시 받고 건물 인지도도 올랐습니다!`;
+            }
+          },
+          {
+            label: '기존 세입자 동선 보호를 위해 거절 (만족도 +4%)',
+            effect: (s) => {
+              s.happinessBoost = Math.min(30, (s.happinessBoost || 0) + 4);
+              s.eventsResolved = (s.eventsResolved || 0) + 1;
+              return '기존 세입자들의 쾌적한 영업 환경이 지켜졌습니다.';
+            }
+          }
+        ]
+      },
+      {
+        id: 'pipe_issue',
+        icon: '🔧',
+        title: '노후 배관 미세 누수 발견!',
+        desc: '정기 점검 중 일부 층의 배관 압력이 떨어졌습니다. 방치하면 세입자 만족도가 떨어집니다.',
+        choices: [
+          {
+            label: '즉시 긴급 보수 진행 (비용: 월세의 30%, 만족도 +6%)',
+            effect: (s) => {
+              const cost = Math.max(600000, Math.floor(getTotalMonthlyRent(s) * 0.3));
+              if (s.cash >= cost) {
+                s.cash -= cost;
+                s.happinessBoost = Math.min(30, (s.happinessBoost || 0) + 6);
+                s.eventsResolved = (s.eventsResolved || 0) + 1;
+                return `${formatKRW(cost)}을 들여 배관을 완벽히 수리했습니다!`;
+              }
+              s.happinessBoost = Math.max(-20, (s.happinessBoost || 0) - 5);
+              return '현금이 부족해 임시 조치만 진행했습니다. (만족도 소폭 하락)';
+            }
+          },
+          {
+            label: '다음 월세일 이후로 보수 연기 (만족도 -6%)',
+            effect: (s) => {
+              s.happinessBoost = Math.max(-20, (s.happinessBoost || 0) - 6);
+              s.eventsResolved = (s.eventsResolved || 0) + 1;
+              return '일부 세입자가 시설 관리에 아쉬움을 표했습니다.';
+            }
+          }
+        ]
+      },
+      {
+        id: 'festival_boom',
+        icon: '🎉',
+        title: '동네 주말 프리마켓 & 축제 개최!',
+        desc: '건물 앞 거리에서 주말 축제가 열려 방문객이 폭발적으로 늘었습니다.',
+        choices: [
+          {
+            label: '옥상·로비 플리마켓 개방 (즉시 수익 +월세 75%)',
+            effect: (s) => {
+              const bonus = Math.max(2000000, Math.floor(getTotalMonthlyRent(s) * 0.75));
+              s.cash += bonus;
+              s.eventsResolved = (s.eventsResolved || 0) + 1;
+              return `축제 특수로 ${formatKRW(bonus)}의 추가 수익을 거뒀습니다!`;
+            }
+          },
+          {
+            label: '다음 월세 정산일 보너스 +40% 확보',
+            effect: (s) => {
+              s.nextPaydayBonusMult = Math.max(s.nextPaydayBonusMult || 1, 1.4);
+              s.eventsResolved = (s.eventsResolved || 0) + 1;
+              return '돌아오는 월세 정산일에 +40% 매출 보너스가 적용됩니다!';
+            }
+          }
+        ]
+      }
+    ];
+
+    const ACHIEVEMENTS = [
+      { id: 'first_payday', name: '첫 월세일 정산 완료', desc: '월세일을 1회 이상 무사히 정산', reward: 3000000, check: (s) => (s.cycleCount || 1) >= 2 },
+      { id: 'hire_secretary', name: '든든한 오른팔 영입', desc: '전담 비서를 1명 이상 채용', reward: 4000000, check: (s) => Object.keys(s.secretaryLevels || {}).length >= 1 },
+      { id: 'first_shopping', name: '건물주의 첫 플렉스', desc: '쇼핑몰에서 아이템 1개 이상 구매', reward: 5000000, check: (s) => (s.ownedItems || []).length >= 1 },
+      { id: 'first_million', name: '꼬마 건물주의 첫 목돈', desc: '보유 현금 ₩5,000만 달성', reward: 6000000, check: (s) => s.cash >= 50000000 },
+      { id: 'five_floors', name: '하늘에 한 발짝', desc: '건물 5층 이상 증축', reward: 15000000, check: (s) => s.floors.length >= 5 },
+      { id: 'grade_3', name: '도심 속 오피스 오너', desc: '건물 등급 3등급(오피스 빌딩) 달성', reward: 80000000, check: (s) => getBuildingGrade(s).grade >= 3 },
+      { id: 'full_house', name: '공실 제로! 만실 건물주', desc: '모든 층에 세입자 입점 완료 (3층 이상)', reward: 25000000, check: (s) => s.floors.length >= 3 && s.floors.every(f => f.tenantId !== null) },
+      { id: 'billionaire', name: '억만장자 대건물주', desc: '총 자산 가치 ₩10억 달성', reward: 120000000, check: (s) => getNetWorth(s) >= 1000000000 }
+    ];
+
+    const STORAGE_KEY = 'daegunmulju_tycoon_save_v6';
+
+    /* =========================================================================
+       4. 게임 상태 및 초기화
+       ========================================================================= */
+    function createInitialState() {
+      return {
+        cash: 12000000,
+        selectedGradeIndex: 0,
+        rooftopLevel: 1,
+        themeIndex: 0,
+        activeTab: 'build',
+        selectedFloorId: 1,
+        cycleCount: 1,
+        cycleElapsed: 0,
+        speed: 1,
+        eventsResolved: 0,
+        nextPaydayBonusMult: 1,
+        reliabilityBoost: 0,
+        happinessBoost: 5,
+        claimedAchievements: [],
+        // 비서 시스템 상태
+        activeSecretaryId: null,
+        secretaryLevels: {},
+        secretaryDuty: 'rent',
+        secretaryQuoteIdx: 0,
+        // 쇼핑 시스템 상태
+        shopCategory: 'all',
+        ownedItems: [],
+        equippedItems: {
+          facility: null,
+          fashion: null,
+          vehicle: null,
+          landmark: null
+        },
+        floors: [
+          { id: 1, level: 1, interiorLevel: 1, tenantId: 'convenience', monthsStayed: 0, lastPayStatus: '입점 완료' },
+          { id: 2, level: 1, interiorLevel: 1, tenantId: 'cafe', monthsStayed: 0, lastPayStatus: '입점 완료' }
+        ]
+      };
+    }
+
+    let state = createInitialState();
+    let activeEvent = null;
+    let lastTickTime = Date.now();
+    let lastEventCheckTime = Date.now();
+
+    /* =========================================================================
+       5. 비서 & 쇼핑 보너스 계산 헬퍼
+       ========================================================================= */
+    function getActiveSecretary(s = state) {
+      if (!s.activeSecretaryId) return null;
+      return SECRETARIES.find(sec => sec.id === s.activeSecretaryId) || null;
+    }
+
+    function getSecretaryEffects(s = state) {
+      const sec = getActiveSecretary(s);
+      if (!sec) {
+        return { rentPct: 0, tapPct: 0, happyBonus: 0, reliabilityBonus: 0, level: 0 };
+      }
+      const lvl = (s.secretaryLevels && s.secretaryLevels[sec.id]) || 1;
+      const duty = SECRETARY_DUTIES.find(d => d.id === (s.secretaryDuty || 'rent')) || SECRETARY_DUTIES[0];
+
+      const rentPct = sec.baseRentBonusPct + (lvl - 1) * sec.perLevelRentPct + duty.rentExtraPct;
+      const tapPct = sec.baseTapBonusPct + (lvl - 1) * 5 + duty.tapExtraPct;
+      const happyBonus = sec.happinessBonus + Math.floor((lvl - 1) * 0.8) + duty.happyExtra;
+      const reliabilityBonus = sec.reliabilityBonus + (lvl - 1) * 0.004;
+
+      return { rentPct, tapPct, happyBonus, reliabilityBonus, level: lvl };
+    }
+
+    function getShoppingEffects(s = state) {
+      let rentPct = 0;
+      let happinessBonus = 0;
+      let prestige = 0;
+      let assetValue = 0;
+
+      const owned = s.ownedItems || [];
+      const equippedIds = Object.values(s.equippedItems || {}).filter(Boolean);
+
+      owned.forEach(itemId => {
+        const item = SHOP_ITEMS.find(i => i.id === itemId);
+        if (!item) return;
+        const isEquipped = equippedIds.includes(item.id);
+        // 보유만 해도 40% 기본 효과, 슬롯 장착 시 100% 효과 발휘
+        const factor = isEquipped ? 1.0 : 0.4;
+        rentPct += item.rentBonusPct * factor;
+        happinessBonus += item.happinessBonus * factor;
+        prestige += isEquipped ? item.prestige : Math.floor(item.prestige * 0.5);
+        assetValue += item.assetValue;
+      });
+
+      return {
+        rentPct: Math.round(rentPct * 10) / 10,
+        happinessBonus: Math.round(happinessBonus),
+        prestige,
+        assetValue
+      };
+    }
+
+    /* =========================================================================
+       6. 핵심 계산 함수 (등급, 자산, 월세일 정산액, 만족도, 공실률)
+       ========================================================================= */
+    function getBuildingGrade(s = state) {
+      const idx = Math.min(BUILDING_GRADES.length - 1, Math.max(0, s.selectedGradeIndex || 0));
+      return BUILDING_GRADES[idx];
+    }
+
+    function canPromoteGrade(s = state) {
+      const current = getBuildingGrade(s);
+      const next = BUILDING_GRADES[current.grade];
+      if (!next) return { possible: false, reason: '최고 등급(글로벌 랜드마크) 달성!' };
+      const netWorth = getNetWorth(s);
+      if (s.floors.length < next.minFloors) {
+        return { possible: false, reason: `${next.minFloors}층 이상 증축 필요 (현재 ${s.floors.length}층)` };
+      }
+      if (netWorth < next.reqNetWorth) {
+        return { possible: false, reason: `총 자산 ${formatKRW(next.reqNetWorth)} 필요` };
+      }
+      return { possible: true, nextGrade: next };
+    }
+
+    function getFloorMonthlyRent(floor, s = state) {
+      if (!floor.tenantId) return 0;
+      const tenant = TENANT_TYPES.find(t => t.id === floor.tenantId);
+      if (!tenant) return 0;
+
+      const levelMult = Math.pow(1.25, floor.level - 1);
+      const interiorMult = 1 + (floor.interiorLevel - 1) * 0.18;
+      const gradeMult = getBuildingGrade(s).mult;
+      const rooftopMult = 1 + (s.rooftopLevel - 1) * 0.06;
+      const happinessMult = 0.75 + (getHappiness(s) / 100) * 0.45;
+      const secFx = getSecretaryEffects(s);
+      const shopFx = getShoppingEffects(s);
+      const metaMult = 1 + (secFx.rentPct + shopFx.rentPct) / 100;
+      const paydayBuffMult = s.nextPaydayBonusMult || 1;
+
+      return Math.floor(tenant.baseMonthlyRent * levelMult * interiorMult * gradeMult * rooftopMult * happinessMult * metaMult * paydayBuffMult);
+    }
+
+    function getTotalMonthlyRent(s = state) {
+      return s.floors.reduce((sum, f) => sum + getFloorMonthlyRent(f, s), 0);
+    }
+
+    function getVacancyRate(s = state) {
+      if (s.floors.length === 0) return 0;
+      const vacant = s.floors.filter(f => !f.tenantId).length;
+      return Math.round((vacant / s.floors.length) * 100);
+    }
+
+    function getHappiness(s = state) {
+      const secFx = getSecretaryEffects(s);
+      const shopFx = getShoppingEffects(s);
+      let base = 80 + (s.happinessBoost || 0) + secFx.happyBonus + shopFx.happinessBonus;
+      s.floors.forEach(f => {
+        if (!f.tenantId) {
+          base -= 4;
+        } else {
+          const t = TENANT_TYPES.find(item => item.id === f.tenantId);
+          if (t) base += Math.floor(t.happinessDelta * 0.4);
+          base += Math.min(10, (f.interiorLevel - 1) * 2);
+        }
+      });
+      return Math.max(10, Math.min(100, base));
+    }
+
+    function getBuildingAssetValue(s = state) {
+      const floorVal = s.floors.reduce((sum, f) => {
+        return sum + (f.level * 8000000) + (f.interiorLevel * 6000000) + (f.tenantId ? 10000000 : 0);
+      }, 0);
+      const gradeVal = (getBuildingGrade(s).grade - 1) * 150000000;
+      const roofVal = s.rooftopLevel * 12000000;
+      const shopVal = getShoppingEffects(s).assetValue;
+      return floorVal + gradeVal + roofVal + shopVal;
+    }
+
+    function getNetWorth(s = state) {
+      return s.cash + getBuildingAssetValue(s);
+    }
+
+    function getNextFloorCost(s = state) {
+      const n = s.floors.length;
+      return Math.floor(6000000 * Math.pow(1.62, n));
+    }
+
+    function getFloorUpgradeCost(floor) {
+      return Math.floor(3000000 * Math.pow(1.48, floor.level - 1));
+    }
+
+    function getInteriorUpgradeCost(floor) {
+      return Math.floor(2500000 * Math.pow(1.55, floor.interiorLevel - 1));
+    }
+
+    function getRooftopUpgradeCost(s = state) {
+      return Math.floor(8000000 * Math.pow(1.7, s.rooftopLevel - 1));
+    }
+
+    function getTapBonus(s = state) {
+      const secFx = getSecretaryEffects(s);
+      const base = Math.max(250000, Math.floor(getTotalMonthlyRent(s) * 0.08 + getBuildingGrade(s).grade * 200000));
+      return Math.floor(base * (1 + secFx.tapPct / 100));
+    }
+
+    function getSecretaryLevelUpCost(sec) {
+      const lvl = (state.secretaryLevels && state.secretaryLevels[sec.id]) || 1;
+      return Math.floor(sec.baseLevelCost * Math.pow(1.58, lvl - 1));
+    }
+
+    /* =========================================================================
+       7. 월세일 일괄 정산 로직
+       ========================================================================= */
+    function processPaydaySettlement() {
+      let totalSettled = 0;
+      let fullPaidCount = 0;
+      let lateCount = 0;
+      let bonusCount = 0;
+      const secFx = getSecretaryEffects(state);
+
+      state.floors.forEach(floor => {
+        if (!floor.tenantId) {
+          floor.lastPayStatus = '공실';
+          return;
+        }
+        const tenant = TENANT_TYPES.find(t => t.id === floor.tenantId);
+        const estRent = getFloorMonthlyRent(floor, state);
+        const reliability = Math.min(
+          0.998,
+          (tenant ? tenant.payReliability : 0.9) + (state.reliabilityBoost || 0) + secFx.reliabilityBonus
+        );
+
+        if (Math.random() <= reliability) {
+          let mult = 1;
+          if (tenant && Math.random() < tenant.bonusChance) {
+            mult = tenant.bonusMult || 1.2;
+            bonusCount += 1;
+            floor.lastPayStatus = `보너스 완납 (+${Math.round((mult - 1) * 100)}%)`;
+          } else {
+            floor.lastPayStatus = '월세 완납';
+          }
+          totalSettled += Math.floor(estRent * mult);
+          fullPaidCount += 1;
+          floor.monthsStayed = (floor.monthsStayed || 0) + 1;
+        } else {
+          const partial = Math.floor(estRent * 0.45);
+          totalSettled += partial;
+          lateCount += 1;
+          floor.lastPayStatus = '일부 연체 (45%)';
+        }
+      });
+
+      state.cash += totalSettled;
+      state.nextPaydayBonusMult = 1;
+      if (lateCount > 0) {
+        state.happinessBoost = Math.max(-20, (state.happinessBoost || 0) - lateCount * 2);
+      } else if (fullPaidCount > 0) {
+        state.happinessBoost = Math.min(30, (state.happinessBoost || 0) + 1);
+      }
+
+      SoundFX.coin();
+      spawnIncomePopup(`월세일 정산 +${formatKRW(totalSettled)}`, 50, 34, 'text-emerald-950 bg-emerald-300');
+      setTicker(
+        `📅 ${state.cycleCount}회차 월세일 정산 완료! 총 ${formatKRW(totalSettled)} 입금 ` +
+        `(완납 ${fullPaidCount}층${bonusCount ? `, 보너스 ${bonusCount}층` : ''}${lateCount ? `, 연체 ${lateCount}층` : ''})`
+      );
+
+      state.cycleCount = (state.cycleCount || 1) + 1;
+      state.cycleElapsed = 0;
+      renderAll();
+    }
+
+    /* =========================================================================
+       8. 게임 액션 함수들 (기존 + 비서실 + 쇼핑몰)
+       ========================================================================= */
+    function setTicker(msg) {
+      const el = document.getElementById('live-ticker');
+      if (el) el.textContent = msg;
+    }
+
+    function spawnIncomePopup(text, xPercent = 50, yPercent = 45, colorClass = 'text-emerald-700 bg-white') {
+      const layer = document.getElementById('popup-layer');
+      if (!layer) return;
+      const div = document.createElement('div');
+      div.className = `income-popup absolute px-2.5 py-0.5 rounded-full toon-border text-xs sm:text-sm font-black shadow-sm whitespace-nowrap ${colorClass}`;
+      div.style.left = `${Math.max(18, Math.min(82, xPercent))}%`;
+      div.style.top = `${Math.max(12, Math.min(85, yPercent))}%`;
+      div.textContent = text;
+      layer.appendChild(div);
+      setTimeout(() => div.remove(), 1180);
+    }
+
+    function setSpeed(spd) {
+      state.speed = spd;
+      SoundFX.click();
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        const active = Number(btn.dataset.speed) === spd;
+        btn.className = active
+          ? 'speed-btn px-2 py-0.5 rounded bg-amber-400 text-slate-900 border border-slate-800 text-[10px] font-black leading-none'
+          : 'speed-btn px-2 py-0.5 rounded bg-white text-slate-700 border border-slate-800 text-[10px] font-black leading-none';
+      });
+      document.getElementById('hud-speed-text').textContent = `${spd}x`;
+    }
+
+    function tapBuildingBonus() {
+      const bonus = getTapBonus();
+      state.cash += bonus;
+      SoundFX.coin();
+      spawnIncomePopup(`+${formatKRW(bonus)}`, 45 + (Math.random() * 20 - 10), 42, 'text-amber-900 bg-amber-300');
+      setTicker(`건물을 두드려 임시 부수입 ${formatKRW(bonus)}을 챙겼습니다!`);
+      renderHUD();
+    }
+
+    function buildNewFloor() {
+      if (state.floors.length >= 18) {
+        setTicker('현재 최대 18층까지 증축할 수 있습니다.');
+        return;
+      }
+      const cost = getNextFloorCost();
+      if (state.cash < cost) {
+        setTicker(`층 증축 비용(${formatKRW(cost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= cost;
+      const nextId = state.floors.length + 1;
+      state.floors.push({
+        id: nextId,
+        level: 1,
+        interiorLevel: 1,
+        tenantId: null,
+        monthsStayed: 0,
+        lastPayStatus: '공실'
+      });
+      state.selectedFloorId = nextId;
+      SoundFX.build();
+      spawnIncomePopup(`${nextId}층 증축 완료!`, 50, 28, 'text-indigo-900 bg-indigo-200');
+      setTicker(`🎉 ${nextId}층이 증축되었습니다! 세입자 탭에서 새 세입자를 계약해보세요.`);
+      renderAll();
+    }
+
+    function upgradeFloor(floorId) {
+      const floor = state.floors.find(f => f.id === floorId);
+      if (!floor) return;
+      const cost = getFloorUpgradeCost(floor);
+      if (state.cash < cost) {
+        setTicker(`${floor.id}층 레벨업 비용(${formatKRW(cost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= cost;
+      floor.level += 1;
+      SoundFX.upgrade();
+      setTicker(`${floor.id}층이 Lv.${floor.level}로 업그레이드되어 월세가 상승했습니다!`);
+      renderAll();
+      if (!document.getElementById('floor-modal').classList.contains('hidden')) {
+        openFloorModal(floor.id);
+      }
+    }
+
+    function upgradeInterior(floorId) {
+      const floor = state.floors.find(f => f.id === floorId);
+      if (!floor) return;
+      const cost = getInteriorUpgradeCost(floor);
+      if (state.cash < cost) {
+        setTicker(`${floor.id}층 리모델링 비용(${formatKRW(cost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= cost;
+      floor.interiorLevel += 1;
+      SoundFX.upgrade();
+      setTicker(`✨ ${floor.id}층 인테리어가 Lv.${floor.interiorLevel}로 리모델링되었습니다!`);
+      renderAll();
+      if (!document.getElementById('floor-modal').classList.contains('hidden')) {
+        openFloorModal(floor.id);
+      }
+    }
+
+    function upgradeRooftop() {
+      const cost = getRooftopUpgradeCost();
+      if (state.cash < cost) {
+        setTicker(`옥상 업그레이드 비용(${formatKRW(cost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= cost;
+      state.rooftopLevel += 1;
+      SoundFX.upgrade();
+      setTicker(`🌿 옥상이 Lv.${state.rooftopLevel}로 업그레이드되어 전체 월세 배율이 올랐습니다!`);
+      renderAll();
+    }
+
+    function assignTenant(floorId, tenantId) {
+      const floor = state.floors.find(f => f.id === floorId);
+      const tenant = TENANT_TYPES.find(t => t.id === tenantId);
+      if (!floor || !tenant) return;
+
+      const grade = getBuildingGrade();
+      if (grade.grade < tenant.unlockGrade) {
+        setTicker(`${tenant.name}은(는) ${tenant.unlockGrade}등급 건물부터 유치할 수 있습니다.`);
+        return;
+      }
+
+      const setupFee = floor.tenantId ? Math.floor(tenant.depositCost * 1.25) : tenant.depositCost;
+      if (state.cash < setupFee) {
+        setTicker(`입점 계약금(${formatKRW(setupFee)})이 부족합니다.`);
+        return;
+      }
+
+      state.cash -= setupFee;
+      floor.tenantId = tenant.id;
+      floor.monthsStayed = 0;
+      floor.lastPayStatus = '계약 완료';
+      SoundFX.coin();
+      setTicker(`🏪 ${floor.id}층에 '${tenant.name}' 입점 계약 완료! 다음 월세일부터 정산됩니다.`);
+      renderAll();
+      if (!document.getElementById('floor-modal').classList.contains('hidden')) {
+        openFloorModal(floor.id);
+      }
+    }
+
+    function vacateFloor(floorId) {
+      const floor = state.floors.find(f => f.id === floorId);
+      if (!floor || !floor.tenantId) return;
+      floor.tenantId = null;
+      floor.monthsStayed = 0;
+      floor.lastPayStatus = '공실';
+      SoundFX.click();
+      setTicker(`${floor.id}층 계약이 해지되어 공실로 전환되었습니다.`);
+      renderAll();
+      if (!document.getElementById('floor-modal').classList.contains('hidden')) {
+        openFloorModal(floor.id);
+      }
+    }
+
+    /* --- 비서실 액션 --- */
+    function hireOrSelectSecretary(secId) {
+      const sec = SECRETARIES.find(s => s.id === secId);
+      if (!sec) return;
+      const isHired = Boolean(state.secretaryLevels && state.secretaryLevels[secId]);
+
+      if (!isHired) {
+        if (state.cash < sec.hireCost) {
+          setTicker(`비서 채용 계약금(${formatKRW(sec.hireCost)})이 부족합니다.`);
+          return;
+        }
+        state.cash -= sec.hireCost;
+        state.secretaryLevels[secId] = 1;
+        state.activeSecretaryId = secId;
+        state.secretaryQuoteIdx = 0;
+        SoundFX.achievement();
+        spawnIncomePopup(`${sec.name} 영입!`, 50, 32, 'text-indigo-950 bg-indigo-200');
+        setTicker(`💼 '${sec.name}'을(를) 전담 비서로 채용했습니다!`);
+      } else {
+        state.activeSecretaryId = secId;
+        state.secretaryQuoteIdx = 0;
+        SoundFX.click();
+        setTicker(`💼 전담 비서를 '${sec.name}'(으)로 전환했습니다.`);
+      }
+      renderAll();
+    }
+
+    function levelUpSecretary(secId) {
+      const sec = SECRETARIES.find(s => s.id === secId);
+      if (!sec || !state.secretaryLevels[secId]) return;
+      const cost = getSecretaryLevelUpCost(sec);
+      if (state.cash < cost) {
+        setTicker(`비서 역량 강화 비용(${formatKRW(cost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= cost;
+      state.secretaryLevels[secId] += 1;
+      SoundFX.upgrade();
+      setTicker(`✨ '${sec.name}'의 직무 역량이 Lv.${state.secretaryLevels[secId]}로 상승했습니다!`);
+      renderAll();
+    }
+
+    function setSecretaryDuty(dutyId) {
+      if (!SECRETARY_DUTIES.some(d => d.id === dutyId)) return;
+      state.secretaryDuty = dutyId;
+      SoundFX.click();
+      const duty = SECRETARY_DUTIES.find(d => d.id === dutyId);
+      setTicker(`📋 비서 중점 업무가 '${duty.label}'(${duty.desc})(으)로 설정되었습니다.`);
+      renderAll();
+    }
+
+    function triggerSecretaryBriefing() {
+      const sec = getActiveSecretary();
+      if (!sec) {
+        switchTab('secretary');
+        setTicker('💼 비서실 탭에서 먼저 전담 비서를 채용해 주세요!');
+        return;
+      }
+      state.secretaryQuoteIdx = ((state.secretaryQuoteIdx || 0) + 1) % sec.quotes.length;
+      SoundFX.click();
+      renderSecretaryBar();
+      setTicker(`💬 ${sec.name}: "${sec.quotes[state.secretaryQuoteIdx]}"`);
+    }
+
+    /* --- 쇼핑몰 액션 --- */
+    function setShopCategory(catId) {
+      state.shopCategory = catId;
+      SoundFX.click();
+      renderTabContent();
+    }
+
+    function buyOrEquipShopItem(itemId) {
+      const item = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item) return;
+
+      const isOwned = (state.ownedItems || []).includes(item.id);
+      if (!isOwned) {
+        if (state.cash < item.price) {
+          setTicker(`구매 비용(${formatKRW(item.price)})이 부족합니다.`);
+          return;
+        }
+        state.cash -= item.price;
+        state.ownedItems.push(item.id);
+        state.equippedItems[item.slot] = item.id;
+        SoundFX.coin();
+        spawnIncomePopup(`쇼핑 완료! ${item.icon}`, 50, 32, 'text-rose-950 bg-rose-200');
+        setTicker(`🛍️ '${item.name}' 구매 및 [${item.slotLabel}] 장착 완료! (품격 +${item.prestige}점)`);
+      } else {
+        const currentlyEquipped = state.equippedItems[item.slot] === item.id;
+        state.equippedItems[item.slot] = currentlyEquipped ? null : item.id;
+        SoundFX.click();
+        setTicker(
+          currentlyEquipped
+            ? `📦 '${item.name}' 장착을 해제했습니다. (보유 효과 40% 유지)`
+            : `✨ '${item.name}'을(를) [${item.slotLabel}]에 장착했습니다!`
+        );
+      }
+      renderAll();
+    }
+
+    function buyInvestment(invId) {
+      const inv = INVESTMENTS.find(i => i.id === invId);
+      if (!inv) return;
+      const dynamicCost = Math.max(inv.costBase, Math.floor(getTotalMonthlyRent() * 0.85));
+      if (state.cash < dynamicCost) {
+        setTicker(`투자 자금(${formatKRW(dynamicCost)})이 부족합니다.`);
+        return;
+      }
+      state.cash -= dynamicCost;
+      if (inv.instantReturnMult) {
+        const ret = Math.floor(dynamicCost * inv.instantReturnMult);
+        state.cash += ret;
+        SoundFX.coin();
+        setTicker(`📈 ${inv.name} 성공! ${formatKRW(ret)}을 즉시 회수했습니다.`);
+      } else if (inv.applyBuff) {
+        inv.applyBuff(state);
+        SoundFX.upgrade();
+        setTicker(`🚀 ${inv.name} 활성화! (${inv.buffText})`);
+      }
+      renderAll();
+    }
+
+    function promoteBuildingGrade() {
+      const check = canPromoteGrade();
+      if (!check.possible) {
+        setTicker(check.reason);
+        return;
+      }
+      state.selectedGradeIndex += 1;
+      SoundFX.achievement();
+      spawnIncomePopup(`승급! ${check.nextGrade.name}`, 50, 30, 'text-purple-900 bg-purple-200');
+      setTicker(`🏆 축하합니다! 건물이 '${check.nextGrade.name}' 등급으로 승급했습니다!`);
+      renderAll();
+    }
+
+    function claimAchievement(achId) {
+      const ach = ACHIEVEMENTS.find(a => a.id === achId);
+      if (!ach || state.claimedAchievements.includes(achId)) return;
+      if (!ach.check(state)) return;
+
+      state.claimedAchievements.push(achId);
+      state.cash += ach.reward;
+      SoundFX.achievement();
+      spawnIncomePopup(`업적 보상 +${formatKRW(ach.reward)}`, 50, 35, 'text-amber-950 bg-amber-300');
+      setTicker(`🏅 업적 '${ach.name}' 달성! 보상 ${formatKRW(ach.reward)}을 받았습니다.`);
+      renderAll();
+    }
+
+    /* =========================================================================
+       9. 랜덤 이벤트 & 모달 제어
+       ========================================================================= */
+    function triggerRandomEvent() {
+      if (activeEvent) return;
+      const picked = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+      activeEvent = picked;
+      SoundFX.eventAlert();
+      renderEventBanner();
+      openEventModal();
+    }
+
+    function renderEventBanner() {
+      const wrap = document.getElementById('event-banner-wrap');
+      if (!activeEvent) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      document.getElementById('event-banner-icon').textContent = activeEvent.icon;
+      document.getElementById('event-banner-title').textContent = activeEvent.title;
+      document.getElementById('event-banner-desc').textContent = activeEvent.desc;
+    }
+
+    function openEventModal() {
+      if (!activeEvent) return;
+      document.getElementById('em-icon').textContent = activeEvent.icon;
+      document.getElementById('em-title').textContent = activeEvent.title;
+      document.getElementById('em-desc').textContent = activeEvent.desc;
+
+      const choicesEl = document.getElementById('em-choices');
+      choicesEl.innerHTML = '';
+      activeEvent.choices.forEach((choice) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-3 rounded-2xl bg-amber-50 hover:bg-amber-200 toon-btn text-xs sm:text-sm font-bold text-slate-900';
+        btn.textContent = choice.label;
+        btn.onclick = () => {
+          const resultMsg = choice.effect(state);
+          activeEvent = null;
+          closeEventModal();
+          renderEventBanner();
+          setTicker(resultMsg);
+          SoundFX.coin();
+          renderAll();
+        };
+        choicesEl.appendChild(btn);
+      });
+
+      const modal = document.getElementById('event-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function reopenActiveEventModal() {
+      if (activeEvent) openEventModal();
+    }
+
+    function closeEventModal() {
+      const modal = document.getElementById('event-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openFloorModal(floorId) {
+      const floor = state.floors.find(f => f.id === floorId);
+      if (!floor) return;
+      state.selectedFloorId = floorId;
+
+      const tenant = floor.tenantId ? TENANT_TYPES.find(t => t.id === floor.tenantId) : null;
+      const monthlyRent = getFloorMonthlyRent(floor);
+      const lvlCost = getFloorUpgradeCost(floor);
+      const intCost = getInteriorUpgradeCost(floor);
+      const secFx = getSecretaryEffects();
+
+      document.getElementById('fm-badge').textContent = `${floor.id}층 · 층 Lv.${floor.level} · 인테리어 Lv.${floor.interiorLevel}`;
+      document.getElementById('fm-title').textContent = tenant ? `${tenant.icon} ${tenant.name}` : '🏚️ 공실 (세입자 모집 중)';
+
+      const body = document.getElementById('fm-body');
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div>
+            <div class="text-[11px] text-slate-500 font-bold">월세일 예상 정산액</div>
+            <div class="text-sm font-black text-emerald-700">+${formatKRW(monthlyRent)}</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500 font-bold">납부 안정도 / 상태</div>
+            <div class="text-sm font-black text-slate-800">${tenant ? `${Math.round(Math.min(99.8, (tenant.payReliability + (state.reliabilityBoost || 0) + secFx.reliabilityBonus) * 100))}% (${floor.lastPayStatus})` : '공실'}</div>
+          </div>
+        </div>
+
+        ${tenant ? `
+          <div class="flex flex-wrap gap-1.5">
+            ${tenant.traits.map(tr => `<span class="px-2 py-0.5 rounded-lg bg-amber-100 border border-slate-700 text-[11px] font-bold text-slate-800">${tr}</span>`).join('')}
+          </div>
+        ` : ''}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" data-action="upgrade-floor" data-floor="${floor.id}" ${state.cash < lvlCost ? 'disabled' : ''} class="p-3 rounded-2xl bg-amber-300 hover:bg-amber-200 toon-btn text-left">
+            <div class="text-xs font-black text-slate-900">⬆️ 층 레벨업 (Lv.${floor.level} → ${floor.level + 1})</div>
+            <div class="text-[11px] font-bold text-slate-800 mt-0.5">비용: ${formatKRW(lvlCost)}</div>
+          </button>
+
+          <button type="button" data-action="upgrade-interior" data-floor="${floor.id}" ${state.cash < intCost ? 'disabled' : ''} class="p-3 rounded-2xl bg-sky-200 hover:bg-sky-100 toon-btn text-left">
+            <div class="text-xs font-black text-slate-900">✨ 인테리어 리모델링 (Lv.${floor.interiorLevel})</div>
+            <div class="text-[11px] font-bold text-slate-800 mt-0.5">비용: ${formatKRW(intCost)}</div>
+          </button>
+        </div>
+
+        <div class="pt-1">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-black text-slate-700">세입자 계약 / 업종 변경</span>
+            ${tenant ? `<button type="button" data-action="vacate-floor" data-floor="${floor.id}" class="text-[11px] font-bold text-rose-600 hover:underline">계약 해지(공실)</button>` : ''}
+          </div>
+          <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            ${TENANT_TYPES.map(t => {
+              const unlocked = getBuildingGrade().grade >= t.unlockGrade;
+              const fee = floor.tenantId ? Math.floor(t.depositCost * 1.25) : t.depositCost;
+              const isCurrent = floor.tenantId === t.id;
+              return `
+                <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${isCurrent ? 'bg-emerald-50 border-emerald-400' : 'bg-white border-slate-200'}">
+                  <div class="min-w-0">
+                    <div class="text-xs font-black text-slate-900 truncate">${t.icon} ${t.name} <span class="text-[10px] text-emerald-700 font-bold">(월세 ${formatKRW(t.baseMonthlyRent)}~)</span></div>
+                    <div class="text-[10px] text-slate-500 truncate">${unlocked ? `${t.traits[0]} · ${t.traits[1]}` : `${t.unlockGrade}등급 건물 해금`}</div>
+                  </div>
+                  <button
+                    type="button"
+                    data-action="assign-tenant"
+                    data-floor="${floor.id}"
+                    data-tenant="${t.id}"
+                    ${(!unlocked || isCurrent || state.cash < fee) ? 'disabled' : ''}
+                    class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 toon-btn text-[11px] font-black shrink-0"
+                  >
+                    ${isCurrent ? '입점중' : (unlocked ? `계약 (${formatKRW(fee)})` : `${t.unlockGrade}등급`)}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('floor-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFloorModal() {
+      const modal = document.getElementById('floor-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleRooftopClick() {
+      SoundFX.click();
+      switchTab('build');
+      setTicker(`🌿 옥상 정원 Lv.${state.rooftopLevel} — 전체 월세 정산액 +${(state.rooftopLevel - 1) * 6 + 5}% 적용 중!`);
+    }
+
+    function openResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmResetGame() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createInitialState();
+      activeEvent = null;
+      renderEventBanner();
+      closeResetModal();
+      SoundFX.click();
+      setTicker('새 건물주 생활이 시작되었습니다! 1등급 원룸 빌라부터 키워보세요.');
+      renderAll();
+    }
+
+    /* =========================================================================
+       10. 화면 렌더링 (HUD, 건물 스테이지, 비서 브리핑 바, 관리 탭)
+       ========================================================================= */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      SoundFX.click();
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 bg-amber-400 text-slate-900 toon-border whitespace-nowrap'
+          : 'tab-btn py-2 px-1 rounded-xl text-[11px] font-black transition flex flex-col items-center justify-center gap-0.5 text-slate-600 hover:bg-white/70 whitespace-nowrap';
+      });
+      renderTabContent();
+    }
+
+    function toggleTheme() {
+      state.themeIndex = (state.themeIndex + 1) % 3;
+      SoundFX.click();
+      renderSkyTheme();
+    }
+
+    function renderSkyTheme() {
+      const stage = document.getElementById('sky-stage');
+      const sun = document.getElementById('celestial-body');
+      const labels = ['☀️ 낮', '🌅 노을', '🌙 야경'];
+      const labelText = labels[state.themeIndex];
+
+      const dBtn = document.getElementById('btn-theme-desktop');
+      const mBtn = document.getElementById('btn-theme-mobile');
+      if (dBtn) dBtn.textContent = labelText;
+      if (mBtn) mBtn.textContent = labelText.split(' ')[0];
+
+      stage.classList.remove(
+        'from-sky-300', 'via-sky-100', 'to-emerald-100',
+        'from-orange-300', 'via-rose-200', 'to-amber-100',
+        'from-slate-900', 'via-indigo-950', 'to-slate-800'
+      );
+
+      if (state.themeIndex === 0) {
+        stage.classList.add('from-sky-300', 'via-sky-100', 'to-emerald-100');
+        sun.className = 'absolute top-6 right-7 w-12 h-12 rounded-full bg-amber-300 border-2 border-amber-500/40 shadow-lg transition-all duration-700';
+      } else if (state.themeIndex === 1) {
+        stage.classList.add('from-orange-300', 'via-rose-200', 'to-amber-100');
+        sun.className = 'absolute top-16 right-10 w-14 h-14 rounded-full bg-orange-400 border-2 border-rose-500/40 shadow-lg transition-all duration-700';
+      } else {
+        stage.classList.add('from-slate-900', 'via-indigo-950', 'to-slate-800');
+        sun.className = 'absolute top-7 right-8 w-11 h-11 rounded-full bg-amber-100 border-2 border-amber-200/60 shadow-md transition-all duration-700';
+      }
+    }
+
+    function toggleSound() {
+      const on = SoundFX.toggle();
+      const dBtn = document.getElementById('btn-sound-desktop');
+      const mBtn = document.getElementById('btn-sound-mobile');
+      if (dBtn) dBtn.textContent = on ? '🔊 소리' : '🔇 음소거';
+      if (mBtn) mBtn.textContent = on ? '🔊' : '🔇';
+    }
+
+    function renderHUD() {
+      const grade = getBuildingGrade();
+      const totalMonthly = getTotalMonthlyRent();
+      const happiness = getHappiness();
+      const vacancy = getVacancyRate();
+      const shopFx = getShoppingEffects();
+
+      document.getElementById('hud-grade-badge').textContent = `${grade.grade}등급 · ${grade.name}`;
+      document.getElementById('hud-grade-badge').className = `px-2 py-0.5 rounded-full text-[11px] font-extrabold border-2 border-slate-800 whitespace-nowrap ${grade.badgeColor}`;
+      document.getElementById('hud-net-worth').textContent = formatKRW(getNetWorth());
+      document.getElementById('hud-floors').textContent = `${state.floors.length}층`;
+      document.getElementById('hud-prestige').textContent = `${shopFx.prestige.toLocaleString()}점`;
+      document.getElementById('hud-speed-text').textContent = `${state.speed || 1}x`;
+
+      document.getElementById('hud-cash').textContent = formatKRW(state.cash);
+      document.getElementById('hud-monthly-rent').textContent = `+${formatKRW(totalMonthly)}`;
+      document.getElementById('hud-happiness').textContent = `${happiness}%`;
+      document.getElementById('hud-vacancy').textContent = `${vacancy}%`;
+      document.getElementById('tap-bonus-preview').textContent = formatKRW(getTapBonus());
+
+      const pct = Math.min(100, (state.cycleElapsed / PAYDAY_SECONDS) * 100);
+      const remain = Math.max(0, (PAYDAY_SECONDS - state.cycleElapsed) / (state.speed || 1));
+      document.getElementById('hud-cycle-label').textContent = `${state.cycleCount || 1}회차 월세일`;
+      document.getElementById('hud-payday-remain').textContent = `${remain.toFixed(1)}초 (${pct.toFixed(0)}%)`;
+      document.getElementById('hud-payday-bar').style.width = `${pct}%`;
+    }
+
+    function renderSecretaryBar() {
+      const sec = getActiveSecretary();
+      const avatarEl = document.getElementById('sec-bar-avatar');
+      const nameEl = document.getElementById('sec-bar-name');
+      const dutyEl = document.getElementById('sec-bar-duty');
+      const quoteEl = document.getElementById('sec-bar-quote');
+
+      if (!sec) {
+        avatarEl.innerHTML = '<span class="text-lg">💼</span>';
+        nameEl.textContent = '전담 비서 미배정';
+        dutyEl.textContent = '비서실 대기';
+        quoteEl.textContent = '비서실 탭에서 전담 비서를 채용하면 월세 정산·임대료 협상·호감도 보너스를 받을 수 있습니다!';
+        return;
+      }
+
+      const fx = getSecretaryEffects();
+      const duty = SECRETARY_DUTIES.find(d => d.id === (state.secretaryDuty || 'rent')) || SECRETARY_DUTIES[0];
+      avatarEl.innerHTML = sec.avatarSvg;
+      nameEl.textContent = `${sec.name} (Lv.${fx.level})`;
+      dutyEl.textContent = `${duty.label} · 월세 +${fx.rentPct}%`;
+      quoteEl.textContent = sec.quotes[(state.secretaryQuoteIdx || 0) % sec.quotes.length];
+    }
+
+    function renderBuildingStage() {
+      const grade = getBuildingGrade();
+      const roofBuffPct = (state.rooftopLevel - 1) * 6 + 5;
+      document.getElementById('rooftop-label').textContent = `옥상 정원 Lv.${state.rooftopLevel}`;
+      document.getElementById('rooftop-buff').textContent = `월세 +${roofBuffPct}%`;
+
+      const stack = document.getElementById('floors-stack');
+      stack.innerHTML = '';
+
+      const reversed = [...state.floors].sort((a, b) => b.id - a.id);
+      reversed.forEach((floor, idx) => {
+        const tenant = floor.tenantId ? TENANT_TYPES.find(t => t.id === floor.tenantId) : null;
+        const monthlyRent = getFloorMonthlyRent(floor);
+        const isSelected = state.selectedFloorId === floor.id;
+
+        const row = document.createElement('div');
+        row.dataset.action = 'open-floor-modal';
+        row.dataset.floor = floor.id;
+        row.className = `
+          cursor-pointer px-3 py-2 flex items-center justify-between gap-2 transition min-w-0
+          ${idx !== 0 ? 'border-t-2 border-slate-800' : ''}
+          ${isSelected ? 'ring-2 ring-inset ring-amber-400' : ''}
+          ${tenant ? (tenant.color || 'bg-white') : 'bg-stone-100/90'}
+          hover:brightness-95
+        `;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-7 rounded-lg bg-slate-900 text-white text-xs font-black flex items-center justify-center shrink-0">
+              ${floor.id}F
+            </span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs sm:text-sm font-black text-slate-900 truncate">
+                  ${tenant ? `${tenant.icon} ${tenant.name}` : '🏚️ 공실 (클릭하여 입점)'}
+                </span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/85 border border-slate-700 text-slate-700 whitespace-nowrap">
+                  Lv.${floor.level} · 인테리어 ${floor.interiorLevel}
+                </span>
+              </div>
+              <div class="text-[10px] font-bold text-slate-600 mt-0.5 truncate">
+                ${tenant ? `상태: ${floor.lastPayStatus || '계약 중'} · 거주 ${floor.monthsStayed || 0}개월` : '클릭하여 세입자 옵션을 확인하세요'}
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs sm:text-sm font-black ${tenant ? 'text-emerald-800' : 'text-slate-400'} tabular-nums whitespace-nowrap">
+              ${tenant ? `+${formatKRW(monthlyRent)}` : '수익 없음'}
+            </div>
+            <div class="text-[10px] font-bold text-slate-500">${tenant ? '월세일 정산' : '공실'}</div>
+          </div>
+        `;
+        stack.appendChild(row);
+      });
+
+      const container = document.getElementById('building-container');
+      const maxWidthPx = 410 + (grade.grade - 1) * 18;
+      container.style.maxWidth = `${Math.min(482, maxWidthPx)}px`;
+    }
+
+    function renderWalkers() {
+      const layer = document.getElementById('walkers-layer');
+      if (!layer || layer.childElementCount > 0) return;
+
+      const avatars = ['🚶', '🧑‍💼', '👩‍🦰', '🛍️', '🚶‍♂️'];
+      avatars.forEach((emo, i) => {
+        const el = document.createElement('div');
+        el.className = 'walker-anim absolute bottom-2 text-lg sm:text-xl';
+        el.style.setProperty('--walk-duration', `${20 + i * 5}s`);
+        el.style.animationDelay = `${-i * 4.5}s`;
+        el.innerHTML = `<span class="bob-anim inline-block" style="animation-delay: ${i * 0.15}s">${emo}</span>`;
+        layer.appendChild(el);
+      });
+    }
+
+    function renderTabContent() {
+      const container = document.getElementById('tab-content');
+      if (!container) return;
+
+      if (state.activeTab === 'build') {
+        const nextFloorCost = getNextFloorCost();
+        const roofCost = getRooftopUpgradeCost();
+        const hasPaydayBoost = (state.nextPaydayBonusMult || 1) > 1;
+
+        container.innerHTML = `
+          ${hasPaydayBoost ? `
+            <div class="p-3 rounded-2xl bg-amber-200 toon-border text-xs font-black text-slate-900 flex items-center justify-between">
+              <span>⚡ 다음 월세일 정산 보너스 대기 중!</span>
+              <span>x${state.nextPaydayBonusMult}</span>
+            </div>
+          ` : ''}
+
+          <div class="p-3.5 rounded-2xl bg-amber-50 toon-border space-y-2.5">
+            <div>
+              <h4 class="font-black text-sm sm:text-base text-slate-900">🏗️ 새 층 증축하기 (${state.floors.length}층 → ${state.floors.length + 1}층)</h4>
+              <p class="text-xs text-slate-600 mt-0.5">새 층을 올려 세입자를 더 들이고 건물 높이를 키웁니다.</p>
+            </div>
+            <button type="button" data-action="build-floor" ${state.cash < nextFloorCost || state.floors.length >= 18 ? 'disabled' : ''} class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 toon-btn font-black text-xs sm:text-sm text-slate-900 flex items-center justify-between">
+              <span>${state.floors.length >= 18 ? '최대 층수 도달' : `${state.floors.length + 1}층 증축`}</span>
+              <span>${formatKRW(nextFloorCost)}</span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-emerald-50 toon-border space-y-2.5">
+            <div>
+              <h4 class="font-black text-sm sm:text-base text-slate-900">🌿 옥상 정원 & 태양광 리모델링 (Lv.${state.rooftopLevel})</h4>
+              <p class="text-xs text-slate-600 mt-0.5">레벨당 건물 전체 월세 정산 보너스 (+6%)</p>
+            </div>
+            <button type="button" data-action="upgrade-rooftop" ${state.cash < roofCost ? 'disabled' : ''} class="w-full py-2.5 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 toon-btn font-black text-xs sm:text-sm text-slate-900 flex items-center justify-between">
+              <span>옥상 업그레이드</span>
+              <span>${formatKRW(roofCost)}</span>
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-black text-slate-500 uppercase tracking-wider px-1">층별 레벨업 & 인테리어</h4>
+            ${[...state.floors].sort((a, b) => b.id - a.id).map(f => {
+              const tenant = f.tenantId ? TENANT_TYPES.find(t => t.id === f.tenantId) : null;
+              const lCost = getFloorUpgradeCost(f);
+              const iCost = getInteriorUpgradeCost(f);
+              return `
+                <div class="p-3 rounded-2xl bg-white border-2 border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-black text-slate-900 truncate">
+                      ${f.id}층 · ${tenant ? `${tenant.icon} ${tenant.name}` : '공실'}
+                    </div>
+                    <div class="text-[11px] text-slate-500 font-semibold">
+                      층 Lv.${f.level} · 인테리어 Lv.${f.interiorLevel} · 월세 +${formatKRW(getFloorMonthlyRent(f))}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-action="upgrade-floor" data-floor="${f.id}" ${state.cash < lCost ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-amber-200 hover:bg-amber-300 toon-btn text-[11px] font-black whitespace-nowrap">
+                      층업 ${formatKRW(lCost)}
+                    </button>
+                    <button type="button" data-action="upgrade-interior" data-floor="${f.id}" ${state.cash < iCost ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-sky-200 hover:bg-sky-300 toon-btn text-[11px] font-black whitespace-nowrap">
+                      인테리어 ${formatKRW(iCost)}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.activeTab === 'tenants') {
+        const selectedFloor = state.floors.find(f => f.id === state.selectedFloorId) || state.floors[0];
+        const grade = getBuildingGrade();
+
+        container.innerHTML = `
+          <div class="p-3 rounded-2xl bg-sky-50 toon-border space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="tenant-floor-select" class="text-xs font-black text-slate-800">계약할 대상 층:</label>
+              <select id="tenant-floor-select" class="px-2.5 py-1 rounded-xl bg-white border-2 border-slate-800 text-xs font-black">
+                ${state.floors.map(f => {
+                  const t = f.tenantId ? TENANT_TYPES.find(item => item.id === f.tenantId)?.name : '공실';
+                  return `<option value="${f.id}" ${selectedFloor && selectedFloor.id === f.id ? 'selected' : ''}>${f.id}층 (${t})</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <p class="text-[11px] text-slate-600">
+              세입자마다 <strong>기본 월세, 납부 안정도, 보너스 확률, 만족도 특성</strong>이 다릅니다.
+            </p>
+          </div>
+
+          <div class="space-y-2.5">
+            ${TENANT_TYPES.map(t => {
+              const unlocked = grade.grade >= t.unlockGrade;
+              const setupFee = selectedFloor && selectedFloor.tenantId ? Math.floor(t.depositCost * 1.25) : t.depositCost;
+              const isCurrent = selectedFloor && selectedFloor.tenantId === t.id;
+              return `
+                <div class="p-3 rounded-2xl ${t.color} toon-border space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-lg">${t.icon}</span>
+                        <span class="text-xs sm:text-sm font-black text-slate-900">${t.name}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/85 border border-slate-700">${t.category}</span>
+                      </div>
+                      <p class="text-[11px] text-slate-700 mt-1 leading-snug">${t.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      data-action="assign-tenant"
+                      data-floor="${selectedFloor ? selectedFloor.id : 1}"
+                      data-tenant="${t.id}"
+                      ${(!unlocked || isCurrent || state.cash < setupFee) ? 'disabled' : ''}
+                      class="px-3 py-2 rounded-xl bg-white hover:bg-amber-100 toon-btn text-xs font-black shrink-0 text-center whitespace-nowrap"
+                    >
+                      ${isCurrent ? '입점 완료' : (unlocked ? `계약<br>${formatKRW(setupFee)}` : `${t.unlockGrade}등급<br>필요`)}
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black">기본 월세 ${formatKRW(t.baseMonthlyRent)}</span>
+                    ${t.traits.map(tr => `<span class="px-2 py-0.5 rounded-md bg-white/85 border border-slate-700 text-[10px] font-bold text-slate-800">${tr}</span>`).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        const sel = document.getElementById('tenant-floor-select');
+        if (sel) {
+          sel.onchange = (e) => {
+            state.selectedFloorId = Number(e.target.value);
+            renderBuildingStage();
+            renderTabContent();
+          };
+        }
+      } else if (state.activeTab === 'secretary') {
+        const secFx = getSecretaryEffects();
+        const activeSec = getActiveSecretary();
+
+        container.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-indigo-50 toon-border space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-indigo-200 text-indigo-950 border border-slate-800">전담 비서실</span>
+              <span class="text-xs font-black text-indigo-900">
+                ${activeSec ? `월세 +${secFx.rentPct}% · 순찰 +${secFx.tapPct}%` : '채용 대기 중'}
+              </span>
+            </div>
+            <div>
+              <span class="text-[11px] font-black text-slate-700 block mb-1.5">중점 업무 배정:</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                ${SECRETARY_DUTIES.map(d => {
+                  const selected = (state.secretaryDuty || 'rent') === d.id;
+                  return `
+                    <button type="button" data-action="set-sec-duty" data-duty="${d.id}" class="p-2 rounded-xl border-2 border-slate-800 text-left transition ${selected ? 'bg-indigo-400 text-slate-900 font-black shadow-toonSm' : 'bg-white text-slate-700 hover:bg-indigo-100'}">
+                      <div class="text-[11px] font-black truncate">${d.label}</div>
+                      <div class="text-[10px] opacity-85 truncate">${d.desc}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${SECRETARIES.map(sec => {
+              const lvl = (state.secretaryLevels && state.secretaryLevels[sec.id]) || 0;
+              const isHired = lvl > 0;
+              const isActive = state.activeSecretaryId === sec.id;
+              const upCost = getSecretaryLevelUpCost(sec);
+              const totalRentPct = sec.baseRentBonusPct + Math.max(0, lvl - 1) * sec.perLevelRentPct;
+
+              return `
+                <div class="p-3 rounded-2xl ${sec.bg} toon-border space-y-2.5">
+                  <div class="flex items-center gap-3">
+                    <div class="w-14 h-14 rounded-2xl bg-white toon-border overflow-hidden shrink-0">
+                      ${sec.avatarSvg}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-sm font-black text-slate-900">${sec.name}</span>
+                        ${isHired ? `<span class="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 text-[10px] font-black">Lv.${lvl}</span>` : ''}
+                        ${isActive ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">전담 중</span>` : ''}
+                      </div>
+                      <div class="text-[11px] font-bold text-slate-700 mt-0.5">${sec.role}</div>
+                      <div class="text-[11px] font-extrabold text-indigo-900 mt-1">
+                        기본 월세 +${totalRentPct}% · 순찰 +${sec.baseTapBonusPct + Math.max(0, lvl - 1) * 5}% · 만족도 +${sec.happinessBonus}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      data-action="hire-sec"
+                      data-id="${sec.id}"
+                      ${(!isHired && state.cash < sec.hireCost) || isActive ? 'disabled' : ''}
+                      class="py-2 px-2.5 rounded-xl bg-white hover:bg-amber-100 toon-btn text-xs font-black text-slate-900 truncate"
+                    >
+                      ${isActive ? '✅ 현재 전담 비서' : (isHired ? '🔄 전담 교대하기' : `채용 (${formatKRW(sec.hireCost)})`)}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-action="levelup-sec"
+                      data-id="${sec.id}"
+                      ${(!isHired || state.cash < upCost) ? 'disabled' : ''}
+                      class="py-2 px-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 toon-btn text-xs font-black text-slate-900 truncate"
+                    >
+                      ${isHired ? `⬆️ 역량강화 (${formatKRW(upCost)})` : '채용 후 강화 가능'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.activeTab === 'shop') {
+        const shopFx = getShoppingEffects();
+        const activeCat = state.shopCategory || 'all';
+        const filtered = activeCat === 'all' ? SHOP_ITEMS : SHOP_ITEMS.filter(i => i.category === activeCat);
+        const equippedIds = Object.values(state.equippedItems || {}).filter(Boolean);
+
+        container.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-rose-50 toon-border space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-rose-200 text-rose-950 border border-slate-800">대건물주 VIP 부티크</span>
+              <span class="text-xs font-black text-rose-900">보유 ${(state.ownedItems || []).length}/${SHOP_ITEMS.length} · 품격 ${shopFx.prestige.toLocaleString()}점</span>
+            </div>
+            <div class="text-[11px] font-bold text-slate-700">
+              아이템 효과: <span class="text-emerald-700 font-black">월세 +${shopFx.rentPct}%</span> · <span class="text-sky-700 font-black">만족도 +${shopFx.happinessBonus}%</span> · 자산가치 +${formatKRW(shopFx.assetValue)}
+            </div>
+            <div class="flex items-center gap-1 overflow-x-auto pt-1 pb-0.5">
+              ${SHOP_CATEGORIES.map(cat => {
+                const selected = activeCat === cat.id;
+                return `
+                  <button type="button" data-action="set-shop-cat" data-cat="${cat.id}" class="px-2.5 py-1 rounded-xl border-2 border-slate-800 text-[11px] font-black whitespace-nowrap transition ${selected ? 'bg-rose-400 text-slate-900' : 'bg-white text-slate-700 hover:bg-rose-100'}">
+                    ${cat.name}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            ${filtered.map(item => {
+              const isOwned = (state.ownedItems || []).includes(item.id);
+              const isEquipped = equippedIds.includes(item.id);
+
+              return `
+                <div class="p-3 rounded-2xl ${isEquipped ? 'bg-amber-50' : 'bg-white'} toon-border space-y-2">
+                  <div class="flex items-start justify-between gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <div class="w-11 h-11 rounded-2xl bg-slate-100 toon-border flex items-center justify-center text-2xl shrink-0">
+                        ${item.icon}
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs sm:text-sm font-black text-slate-900">${item.name}</span>
+                          <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-black">${item.slotLabel}</span>
+                          ${isEquipped ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-black">장착중</span>' : ''}
+                        </div>
+                        <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">${item.desc}</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-action="buy-shop-item"
+                      data-id="${item.id}"
+                      ${(!isOwned && state.cash < item.price) ? 'disabled' : ''}
+                      class="px-3 py-2 rounded-xl ${isOwned ? (isEquipped ? 'bg-slate-200 hover:bg-slate-300' : 'bg-emerald-300 hover:bg-emerald-200') : 'bg-rose-400 hover:bg-rose-300'} toon-btn text-xs font-black shrink-0 text-center whitespace-nowrap"
+                    >
+                      ${!isOwned ? `구매<br>${formatKRW(item.price)}` : (isEquipped ? '장착 해제' : '슬롯 장착')}
+                    </button>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-100 border border-slate-700 text-[10px] font-black text-emerald-900">월세 +${item.rentBonusPct}%</span>
+                    <span class="px-2 py-0.5 rounded-md bg-sky-100 border border-slate-700 text-[10px] font-black text-sky-900">만족도 +${item.happinessBonus}%</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-100 border border-slate-700 text-[10px] font-black text-amber-900">품격 +${item.prestige}점</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.activeTab === 'invest') {
+        const promo = canPromoteGrade();
+        const nextGrade = BUILDING_GRADES[getBuildingGrade().grade];
+
+        container.innerHTML = `
+          <div class="p-4 rounded-2xl bg-purple-50 toon-border space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-purple-200 text-purple-900 border border-slate-800">건물 등급 승급</span>
+              <span class="text-xs font-bold text-slate-600">현재 ${getBuildingGrade().grade}등급</span>
+            </div>
+            ${nextGrade ? `
+              <h4 class="font-black text-base text-slate-900">🏛️ '${nextGrade.name}' 승급 도전 (월세 배율 x${nextGrade.mult})</h4>
+              <ul class="text-xs text-slate-700 space-y-1 font-medium">
+                <li>• 필요 층수: <strong>${nextGrade.minFloors}층 이상</strong> (현재 ${state.floors.length}층)</li>
+                <li>• 필요 총 자산: <strong>${formatKRW(nextGrade.reqNetWorth)}</strong> (현재 ${formatKRW(getNetWorth())})</li>
+              </ul>
+              <button type="button" data-action="promote-grade" ${!promo.possible ? 'disabled' : ''} class="w-full py-2.5 rounded-xl bg-purple-400 hover:bg-purple-300 toon-btn font-black text-xs sm:text-sm text-slate-900">
+                ${promo.possible ? `🎉 '${nextGrade.name}'으로 승급하기!` : promo.reason}
+              </button>
+            ` : `
+              <p class="text-sm font-black text-purple-900">👑 최고 등급 '글로벌 랜드마크'를 달성하셨습니다!</p>
+            `}
+          </div>
+
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-black text-slate-500 uppercase tracking-wider px-1">부동산 투자 & 캠페인</h4>
+            ${INVESTMENTS.map(inv => {
+              const cost = Math.max(inv.costBase, Math.floor(getTotalMonthlyRent() * 0.85));
+              return `
+                <div class="p-3.5 rounded-2xl bg-white toon-border flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-black text-slate-900">${inv.icon} ${inv.name}</div>
+                    <p class="text-[11px] text-slate-600 mt-0.5">${inv.desc}</p>
+                    <span class="inline-block mt-1 text-[11px] font-black text-indigo-700">${inv.buffText}</span>
+                  </div>
+                  <button type="button" data-action="buy-invest" data-id="${inv.id}" ${state.cash < cost ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 toon-btn text-xs font-black shrink-0 text-center whitespace-nowrap">
+                    투자<br>${formatKRW(cost)}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (state.activeTab === 'achievements') {
+        container.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="p-3 rounded-2xl bg-amber-50 toon-border flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-black text-slate-900">🏆 건물주 업적 달성 현황</span>
+              <span class="text-xs font-black text-amber-800">${state.claimedAchievements.length} / ${ACHIEVEMENTS.length} 완료</span>
+            </div>
+            ${ACHIEVEMENTS.map(ach => {
+              const claimed = state.claimedAchievements.includes(ach.id);
+              const unlocked = ach.check(state);
+              return `
+                <div class="p-3 rounded-2xl ${claimed ? 'bg-emerald-50/80 border-2 border-emerald-400' : 'bg-white toon-border'} flex items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-black text-slate-900">${claimed ? '✅' : '🏅'} ${ach.name}</div>
+                    <div class="text-[11px] text-slate-600 mt-0.5">${ach.desc}</div>
+                    <div class="text-[11px] font-extrabold text-amber-800 mt-1">보상: ${formatKRW(ach.reward)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    data-action="claim-ach"
+                    data-id="${ach.id}"
+                    ${(claimed || !unlocked) ? 'disabled' : ''}
+                    class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 toon-btn text-xs font-black shrink-0 whitespace-nowrap"
+                  >
+                    ${claimed ? '수령완료' : (unlocked ? '보상받기' : '진행중')}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function renderAll() {
+      renderSkyTheme();
+      renderHUD();
+      renderBuildingStage();
+      renderSecretaryBar();
+      renderWalkers();
+      renderTabContent();
+      renderEventBanner();
+    }
+
+    /* =========================================================================
+       11. 전역 이벤트 위임 (모든 버튼 클릭 안정적 처리)
+       ========================================================================= */
+    document.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target || target.disabled) return;
+
+      const action = target.dataset.action;
+      if (action === 'toggle-sound') toggleSound();
+      else if (action === 'toggle-theme') toggleTheme();
+      else if (action === 'save-game') saveGame(true);
+      else if (action === 'open-reset') openResetModal();
+      else if (action === 'close-reset') closeResetModal();
+      else if (action === 'confirm-reset') confirmResetGame();
+      else if (action === 'set-speed') setSpeed(Number(target.dataset.speed));
+      else if (action === 'tap-building') tapBuildingBonus();
+      else if (action === 'rooftop-click') handleRooftopClick();
+      else if (action === 'switch-tab') switchTab(target.dataset.tab);
+      else if (action === 'open-floor-modal') openFloorModal(Number(target.dataset.floor));
+      else if (action === 'close-floor-modal') closeFloorModal();
+      else if (action === 'build-floor') buildNewFloor();
+      else if (action === 'upgrade-rooftop') upgradeRooftop();
+      else if (action === 'upgrade-floor') upgradeFloor(Number(target.dataset.floor));
+      else if (action === 'upgrade-interior') upgradeInterior(Number(target.dataset.floor));
+      else if (action === 'assign-tenant') assignTenant(Number(target.dataset.floor), target.dataset.tenant);
+      else if (action === 'vacate-floor') vacateFloor(Number(target.dataset.floor));
+      else if (action === 'promote-grade') promoteBuildingGrade();
+      else if (action === 'buy-invest') buyInvestment(target.dataset.id);
+      else if (action === 'claim-ach') claimAchievement(target.dataset.id);
+      else if (action === 'reopen-event') reopenActiveEventModal();
+      // 비서 시스템 액션
+      else if (action === 'hire-sec') hireOrSelectSecretary(target.dataset.id);
+      else if (action === 'levelup-sec') levelUpSecretary(target.dataset.id);
+      else if (action === 'set-sec-duty') setSecretaryDuty(target.dataset.duty);
+      else if (action === 'secretary-briefing') triggerSecretaryBriefing();
+      // 쇼핑 시스템 액션
+      else if (action === 'set-shop-cat') setShopCategory(target.dataset.cat);
+      else if (action === 'buy-shop-item') buyOrEquipShopItem(target.dataset.id);
+      else if (action === 'download-zip') downloadZipPackage();
+    });
+
+    /* =========================================================================
+       12. ZIP 실행패키지 생성 및 다운로드 (오프라인 실행용 HTML + 안내서 + 실행 스크립트)
+       ========================================================================= */
+    async function downloadZipPackage() {
+      try {
+        if (typeof JSZip === 'undefined') {
+          setTicker('⚠️ ZIP 라이브러리 로딩 중입니다. 잠시 후 다시 시도해주세요.');
+          return;
+        }
+        SoundFX.click();
+        setTicker('📦 실행 패키지(ZIP)를 생성하고 있습니다...');
+
+        const zip = new JSZip();
+        const folder = zip.folder('대건물주_실행패키지');
+
+        // 현재 실행 중인 전체 HTML 문서 소스 추출
+        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        folder.file('index.html', fullHtml);
+
+        // Windows 원클릭 실행 배치 파일
+        const winBat = [
+          '@echo off',
+          'chcp 65001 > nul',
+          'echo 대건물주 : 건물주 키우기 게임을 브라우저에서 실행합니다...',
+          'start "" "%~dp0index.html"',
+          'exit'
+        ].join('\r\n');
+        folder.file('게임실행_Windows.bat', winBat);
+
+        // macOS / Linux 실행 셸 스크립트
+        const macSh = [
+          '#!/bin/bash',
+          'DIR="$(cd "$(dirname "$0")" && pwd)"',
+          'if command -v open >/dev/null 2>&1; then',
+          '  open "$DIR/index.html"',
+          'elif command -v xdg-open >/dev/null 2>&1; then',
+          '  xdg-open "$DIR/index.html"',
+          'fi'
+        ].join('\n');
+        folder.file('게임실행_Mac_Linux.command', macSh);
+
+        // 실행 가이드 README
+        const readme = [
+          '====================================================',
+          '  대건물주 : 건물주 키우기 (실행 패키지)',
+          '====================================================',
+          '',
+          '[실행 방법]',
+          '1. 압축을 원하는 폴더에 모두 풀어주세요.',
+          '2. Windows 사용자: [게임실행_Windows.bat] 또는 [index.html] 더블클릭',
+          '3. Mac / 모바일 / 기타: [index.html] 파일을 크롬·사파리·엣지 등 브라우저로 열기',
+          '',
+          '[포함된 주요 시스템]',
+          '- 30초(배속 지원) 주기 월세일 일괄 정산 시스템',
+          '- 1층~18층 건물 증축, 층 레벨업, 인테리어 리모델링, 옥상 정원',
+          '- 8종 업종별 세입자 계약 및 납부 안정도/보너스 정산',
+          '- 비서실 (전담 비서 영입, 교대, 직무 역량 강화, 중점 업무 배정)',
+          '- VIP 쇼핑몰 (건물설비/럭셔리/VIP의전/시그니처 구매 및 슬롯 장착)',
+          '- 부동산 투자, 건물 등급 승급, 돌발 이벤트, 업적 및 로컬 자동저장'
+        ].join('\r\n');
+        folder.file('읽어보세요_README.txt', readme);
+
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '대건물주_실행패키지.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        SoundFX.coin();
+        setTicker('📦 [대건물주_실행패키지.zip] 다운로드가 시작되었습니다!');
+      } catch (err) {
+        console.error('ZIP 생성 오류:', err);
+        setTicker('⚠️ ZIP 패키지 생성 중 오류가 발생했습니다.');
+      }
+    }
+
+    /* =========================================================================
+       13. 로컬 저장 & 게임 루프 (평상시 실시간 증가 없음, 월세일만 정산)
+       ========================================================================= */
+    function saveGame(showNotice = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const el = document.getElementById('save-status-text');
+        if (el) {
+          const now = new Date();
+          el.textContent = `저장됨 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        }
+        if (showNotice) {
+          SoundFX.click();
+          setTicker('💾 게임 진행 상황이 안전하게 저장되었습니다.');
+        }
+      } catch (e) {
+        console.warn('저장 실패:', e);
+      }
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.floors) && parsed.floors.length > 0) {
+          const base = createInitialState();
+          state = {
+            ...base,
+            ...parsed,
+            secretaryLevels: parsed.secretaryLevels || {},
+            ownedItems: Array.isArray(parsed.ownedItems) ? parsed.ownedItems : [],
+            equippedItems: { ...base.equippedItems, ...(parsed.equippedItems || {}) }
+          };
+        }
+      } catch (e) {
+        console.warn('불러오기 실패:', e);
+      }
+    }
+
+    function gameLoop() {
+      const now = Date.now();
+      const dtSec = Math.min(0.25, Math.max(0.01, (now - lastTickTime) / 1000));
+      lastTickTime = now;
+
+      // 평상시 초당 수익 없음: 월세일 게이지만 진행
+      state.cycleElapsed = (state.cycleElapsed || 0) + dtSec * (state.speed || 1);
+      if (state.cycleElapsed >= PAYDAY_SECONDS) {
+        processPaydaySettlement();
+      }
+
+      // 돌발 이벤트 체크
+      if (!activeEvent && now - lastEventCheckTime > 42000) {
+        lastEventCheckTime = now;
+        if (Math.random() < 0.65) {
+          triggerRandomEvent();
+        }
+      }
+
+      renderHUD();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadGame();
+      setSpeed(state.speed || 1);
+      renderAll();
+      setInterval(() => saveGame(false), 15000);
+      requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>
