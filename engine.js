@@ -15,7 +15,7 @@
     MARKET_MIN: 70, MARKET_MAX: 150, MARKET_INTERVAL: 15, MARKET_STEP: 9,
     SELL: 0.8, CREDIT: 0.4, FAME_CREDIT: 100000, INTEREST: 0.02, TAX: 0.04,
     AUCTION_INTERVAL: 150, AUCTION_OFFER: 30, AUCTION_STEP: 1.2,
-    AUCTION_START: 0.4, AUCTION_RISE: 1.06, RIVAL_MIN: 0.6, RIVAL_MAX: 1.2,
+    AUCTION_START: 0.4, AUCTION_RISE: 1.06, RIVAL_MIN: 0.5, RIVAL_MAX: 1.02,
     AUCTION_GEM: 3, AUCTION_REMODEL: 0.5, AUCTION_FAME: 3,
     DUEL_TIME: 20, DUEL_CD: 8, DUEL_BOOST: 4, DUEL_BURST: 5, DUEL_STOP: 3,
     DUEL_TAP: 0.12, DUEL_GEM: 10, DUEL_FAME: 10, DUEL_RATE: [6, 26, 45, 70, 110],
@@ -54,8 +54,8 @@
     return { id, d: floor(id / 6), name, price, rent: Math.round(price / (C.PAY0 * pow(C.PAYG, id)) * period), period };
   });
   const staff = [
-    ['한서윤', '수금 담당', '미수금을 자동으로 수금합니다.', 'building', 0, 0],
-    ['오민재', '시설 담당', '현금이 충분하면 자동으로 수리합니다.', 'building', 1, 2],
+    ['한서윤', '수금 담당', '미수금을 자동으로 수금합니다.', 'building', 1, 0],
+    ['오민재', '시설 담당', '현금이 충분하면 자동으로 수리합니다.', 'building', 2, 2],
     ['윤다온', '홍보 담당', '평판과 알바 수입이 증가합니다.', 'fame', 10, 3],
     ['최이든', '회계 담당', '대출 이자와 세금을 절감합니다.', 'fame', 25, 4],
     ['강하루', '매입 담당', '건물 구매 가격을 할인합니다.', 'district', 1, 5],
@@ -73,11 +73,11 @@
     ['빨리 감기', '1단계는 2배속, 2단계는 3배속을 쓸 수 있습니다.', 2, 5]
   ].map(([name, desc, cap, base], i) => ({ id: 'a' + i, name, desc, max: cap, cost: lv => base * (lv + 1) }));
   const missionRows = [
-    ['own', 1, 0], ['tap', 5], ['collect', 1], ['total', 2], ['remodel', 2], ['hire', 1],
-    ['own', 1, 1], ['repair', 1], ['ability', 1], ['talk', 1], ['collect', 10], ['total', 10],
-    ['own', 1, 2], ['fame', 15], ['staffLv', 2], ['sell', 1], ['loanRepay', 1], ['tap', 50],
+    ['own', 1, 0], ['tap', 5], ['collect', 1], ['total', 2], ['remodel', 2], ['own', 1, 1],
+    ['hire', 1], ['repair', 1], ['ability', 1], ['talk', 1], ['collect', 10], ['total', 10],
+    ['own', 1, 2], ['fame', 15], ['staffLv', 2], ['collect', 60], ['loanRepay', 1], ['tap', 50],
     ['own', 1, 3], ['remodel', 4], ['own', 1, 4], ['auctionWin', 1], ['own', 1, 5], ['duelWin', 1, 0],
-    ['own', 1, 6], ['hire', 3], ['income', 1e8], ['total', 30], ['ability', 5], ['own', 1, 11],
+    ['own', 1, 6], ['hire', 4], ['income', 1e10], ['total', 30], ['ability', 5], ['own', 1, 11],
     ['duelWin', 1, 1], ['own', 1, 12], ['staffLv', 5], ['repair', 20], ['remodel', 7], ['own', 1, 17],
     ['duelWin', 1, 2], ['own', 1, 18], ['auctionWin', 5], ['talk', 20], ['total', 100], ['own', 1, 23],
     ['duelWin', 1, 3], ['own', 1, 24], ['remodel', 10], ['hire', 8], ['own', 1, 29], ['duelWin', 1, 4]
@@ -109,7 +109,7 @@
     while (x >= 10000 && i < units.length - 1) { x /= 10000; i++; }
     for (let k = 0; k < 2 && i >= 0; k++, i--) {
       const v = floor(x + 1e-9);
-      if (v) parts.push(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + units[i]);
+      if (v > 0) parts.push(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + units[i]);
       x = (x - v) * 10000;
     }
     return sign + (parts.join(' ') || '0');
@@ -461,10 +461,12 @@
       }
       if (a.phase) { a.timer -= h; if (a.timer <= 1e-9) auctionStep(s, ev); }
       s.auctionTimer += h;
+      // 경매 목표를 받았으면 오래 기다리지 않게
+      if (missions[s.missionIndex] && missions[s.missionIndex].type === 'auctionWin') s.auctionTimer = max(s.auctionTimer, C.AUCTION_INTERVAL * 0.7);
       if (s.auctionTimer >= C.AUCTION_INTERVAL && !s.auction.phase) {
         s.auctionTimer = 0; const can = buildings.filter(x => x.d <= s.district && x.price * 0.7 <= max(available(s), C.PRICE)).slice(-5), b = pick(can).id, base = marketPrice(s, b) * pow(C.MULT, s.buildings[b].count);
         s.auction = { ...freshAuction(), phase: 1, b, base, price: Math.ceil(base * C.AUCTION_START), timer: C.AUCTION_OFFER,
-          limits: [0, 1, 2].map(() => base * (C.RIVAL_MIN + rand() * (C.RIVAL_MAX - C.RIVAL_MIN)) / (1 + effect(s, 6))) };
+          limits: [0, 1, 2].map(() => base * (s.stats.auctionWin ? C.RIVAL_MIN + rand() * (C.RIVAL_MAX - C.RIVAL_MIN) : 0.45 + rand() * 0.25) / (1 + effect(s, 6))) };
         ev.push({ type: 'auctionOffer', b, price: s.auction.price });
       }
       if (d.active) {
