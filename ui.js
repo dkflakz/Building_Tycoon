@@ -1,0 +1,346 @@
+(function () {
+  'use strict';
+  const G = Game, D = G.DATA, T = GameContent, $ = id => document.getElementById(id), KEY = 'rentday_v1';
+  const won = n => '₩' + G.fmt(n), ic = (k, c = 'ic') => `<img class="${c}" src="assets/i_${k}.webp" alt="">`;
+  const W = c => c.replace(/</g, '&lt;');
+  let s, D0 = 0, tab = null, qty = 1, hist = D.districts.map(() => [100]), html = {}, queue = [], modal = null, muted = false, offline0 = 0, lastMonth = null, holding = false;
+  const now = () => Date.now();
+  // 받침에 맞춰 조사 고르기
+  const j = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+
+  /* ---------- 저장 ---------- */
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }, del(k) { try { localStorage.removeItem(k); } catch (_) {} } };
+  let wiped = false;
+  const save = () => { if (!wiped && s && s.intro) store.set(KEY, G.save(s)); };
+
+  /* ---------- 소리 ---------- */
+  let ac;
+  function beep(list, type = 'sine', vol = 0.06) {
+    if (muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      list.forEach(([f, at, len]) => {
+        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+        o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len);
+      });
+    } catch (_) {}
+  }
+  const snd = {
+    coin: () => beep([[988, 0, 0.07], [1319, 0.06, 0.16]], 'square', 0.022), tap: () => beep([[520 + Math.random() * 80, 0, 0.05]], 'triangle', 0.05),
+    buy: () => beep([[392, 0, 0.09], [523, 0.07, 0.09], [659, 0.14, 0.2]], 'triangle', 0.08), up: () => beep([[523, 0, 0.08], [784, 0.08, 0.2]], 'triangle', 0.08),
+    no: () => beep([[190, 0, 0.12]], 'sawtooth', 0.03), ding: () => beep([[784, 0, 0.1], [1047, 0.1, 0.25]], 'sine', 0.08),
+    win: () => beep([[523, 0, 0.14], [659, 0.13, 0.14], [784, 0.26, 0.14], [1047, 0.39, 0.45]], 'triangle', 0.1), lose: () => beep([[392, 0, 0.2], [311, 0.2, 0.2], [262, 0.4, 0.4]], 'triangle', 0.08)
+  };
+
+  /* ---------- 작은 도구 ---------- */
+  function set(el, t) { t = String(t); if (el._t !== t) { el._t = t; el.textContent = t; } }
+  function setH(el, t) { if (el._h !== t) { el._h = t; el.innerHTML = t; } }
+  const cls = (el, c, on) => { if (el.classList.contains(c) !== !!on) el.classList.toggle(c, !!on); };
+  function toast(t) { const d = document.createElement('div'); d.textContent = t; $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 2600); }
+  function fly(x, y, t, big) {
+    const a = $('app').getBoundingClientRect(), d = document.createElement('div');
+    if (document.querySelectorAll('.fly').length > 24) return;
+    d.className = 'fly' + (big ? ' big' : ''); d.textContent = t; d.style.left = x - a.left + 'px'; d.style.top = y - a.top + 'px';
+    $('app').append(d); setTimeout(() => d.remove(), 950);
+  }
+  const flyLot = (b, t, big) => { const el = document.querySelector(`.lot[data-b="${b}"]`); if (!el) return; const r = el.getBoundingClientRect(); fly(r.left + r.width / 2, r.top + r.height * 0.25, t, big); };
+  function does(r, ok, sound) { if (r.ok) { if (ok) toast(ok); (snd[sound] || snd.up)(); } else { toast(r.reason); snd.no(); } draw(true); return r.ok; }
+  const hired = id => s.staff[id].lv > 0;
+  const speech = id => { const h = T.staff[id].hello; return h[Math.floor(now() / 9000) % h.length]; };
+  const face = w => { const i = D.staff.findIndex(x => x.name === w); return i >= 0 ? `s${i}` : T.rivals.some(r => r.name === w) ? 'boss' : null; };
+  if (!Array.isArray(T.talks)) return;
+
+  /* ---------- 미션 ---------- */
+  const mtext = m => {
+    const g = m.goal, b = D.buildings[m.a] && D.buildings[m.a].name;
+    return { own: m.a === 0 ? '할머니의 해바라기 빌라 물려받기' : `${b} ${g}채 갖기`, total: `건물 모두 합쳐 ${g}채 모으기`, remodel: `건물 하나를 ${g}단계로 리모델링`, collect: `월세 ${g}번 받기`, tap: `전단지 ${g}번 돌리기`,
+      repair: `수리 요청 ${g}번 해결하기`, talk: `세입자 고민 ${g}번 들어주기`, hire: `직원 ${g}명 뽑기`, staffLv: `직원 한 명을 ${g}레벨로 키우기`, income: `1초에 ${won(g)} 벌기`,
+      auctionWin: `경매에서 ${g}번 낙찰받기`, duelWin: `${D.districts[m.a].name} 구역 대결에서 이기기`, fame: `평판 ${g} 만들기`, ability: `능력을 모두 합쳐 ${g}번 강화하기`,
+      sell: '건물 한 채 팔아 보기', loanRepay: '은행에서 빌린 돈 갚아 보기' }[m.type];
+  };
+  const mhint = m => ({ own: '건물 메뉴에서 살 수 있어요', total: '건물 메뉴에서 더 사 보세요', remodel: '건물 메뉴의 리모델링 단추', collect: '건물 위 동전 말풍선을 누르세요', tap: '오른쪽 아래 전단지를 누르세요',
+    repair: '빨간 공구 말풍선이 뜨면 누르세요', talk: '파란 말풍선이 뜨면 누르세요', hire: '직원 메뉴에서 영입', staffLv: '직원 메뉴에서 얼굴을 누르세요', income: '건물을 사고 리모델링하세요', auctionWin: '경매 단추가 반짝일 때 도전',
+    duelWin: '황금탑 단추를 누르세요', fame: '수리·상담·구매로 오릅니다', ability: '능력 메뉴에서 보석으로 강화', sell: '건물 메뉴의 팔기 단추', loanRepay: '은행 메뉴에서 빌리고 갚기' }[m.type]);
+  const mgo = m => ({ own: 'b', total: 'b', remodel: 'b', sell: 'b', income: 'b', hire: 's', staffLv: 's', ability: 'a', loanRepay: 'f' }[m.type]);
+  const atext = a => ({ total: `건물 ${a.goal}채 달성`, tap: `전단지 ${G.fmt(a.goal)}번`, collect: `월세 ${a.goal}번 받기`, repair: `수리 ${a.goal}번`, talk: `상담 ${a.goal}번`, hire: `직원 ${a.goal}명`, staffLv: `직원 ${a.goal}레벨`,
+    remodel: `리모델링 ${a.goal}단계`, auctionWin: `경매 ${a.goal}번 낙찰`, income: `초당 ${won(a.goal)}`, fame: `평판 ${G.fmt(a.goal)}`, ability: `능력 ${a.goal}번 강화`, stars: '첫 재개발' }[a.type]);
+  function aprog(a) { // 업적 진행도
+    const v = { total: s.buildings.reduce((n, x) => n + x.count, 0), hire: D.staff.filter(x => hired(x.id)).length, staffLv: Math.max(...D.staff.map(x => s.staff[x.id].lv)), remodel: Math.max(...s.buildings.map(x => x.count ? x.lv : 0)),
+      income: G.perSec(s), fame: s.fame, stars: s.stars, ability: Object.values(s.abilities).reduce((p, q) => p + q, 0) }[a.type];
+    return v === undefined ? s.stats[a.type] || 0 : v;
+  }
+
+  /* ---------- 지도 ---------- */
+  const POS = [[27, 21], [73, 21], [27, 52], [73, 52], [27, 83], [73, 83]];
+  function buildMap() {
+    $('stage').style.backgroundImage = `url(assets/map${D0}.webp)`;
+    $('field').innerHTML = D.buildings.filter(b => b.d === D0).map((b, i) => `<div class="lot" data-b="${b.id}" data-act="lot" role="button" style="left:${POS[i][0]}%;top:${POS[i][1]}%">
+      <img class="pic" alt=""><button class="bub rent" data-act="rent" data-b="${b.id}">${ic('coin')}<span></span></button><button class="bub fix" data-act="fix" data-b="${b.id}" aria-label="수리">${ic('fix')}</button>
+      <button class="bub talk" data-act="talk" data-b="${b.id}" aria-label="상담">${ic('talk')}</button><div class="tag"><span></span><div class="bar"><i></i></div></div></div>`).join('');
+    drawMap();
+  }
+  function drawMap() {
+    document.querySelectorAll('.lot').forEach(el => {
+      const b = +el.dataset.b, x = s.buildings[b], B = D.buildings[b], has = x.count > 0, img = el.firstElementChild, src = `assets/${has ? 'b' + b : 'lot'}.webp`;
+      if (img._s !== src) { img._s = src; img.src = src; }
+      cls(el, 'empty', !has);
+      const cost = has ? 0 : G.buyCost(s, b, 1);
+      cls(el, 'can', !has && cost <= s.cash);
+      setH(el.querySelector('.tag span'), has ? `${B.name} <b>${x.count}채</b>` : `${B.name}<br>${won(cost)}`);
+      el.querySelector('.bar').style.display = has ? '' : 'none';
+      if (has) el.querySelector('.bar i').style.transform = `scaleX(${Math.min(1, x.elapsed / B.period).toFixed(2)})`;
+      const r = el.querySelector('.rent'); cls(r, 'on', x.stack > 0); cls(r, 'full', x.stack >= 3);
+      if (x.stack) set(r.querySelector('span'), G.fmt(x.pending).split(' ')[0]);
+      cls(el.querySelector('.fix'), 'on', x.repair >= 0); cls(el.querySelector('.talk'), 'on', x.talk);
+    });
+  }
+
+  /* ---------- 위쪽·버튼 ---------- */
+  function drawHud() {
+    set($('cash'), won(s.cash)); set($('sec'), `1초에 +${won(G.perSec(s))}`);
+    set($('gem'), G.fmt(s.gem)); set($('fame'), `${G.title(s)} ${G.fmt(s.fame)}`);
+    set($('date'), `${Math.floor(s.days / 360) + 1}년 ${Math.floor(s.days / 30) % 12 + 1}월 ${Math.floor(s.days % 30) + 1}일`);
+    set($('speed'), `${s.speed}배속`);
+    const m = G.mission(s);
+    if (m) { const M = D.missions[m.i]; cls($('mission'), 'done', m.done); set($('mt'), mtext(M)); set($('md'), m.done ? `눌러서 ${won(m.cash)}과 보석 ${m.gem}개 받기` : `${mhint(M)} · ${G.fmt(Math.min(m.now, m.goal))}/${G.fmt(m.goal)}`); set($('mg'), m.done ? '받기' : mgo(M) ? '가기' : `${m.i + 1}/${D.missions.length}`); }
+    else { set($('mt'), '모든 목표를 이뤘습니다!'); set($('md'), '이제 재개발로 더 큰 도시를 만들어 보세요'); set($('mg'), '완료'); cls($('mission'), 'done', false); }
+    const a = s.auction; cls($('bAuc'), 'hot', a.phase === 1); set($('aucT'), a.phase === 1 ? `${Math.ceil(a.timer)}초` : a.phase === 2 ? '진행 중' : '경매');
+    const c = G.canDuel(s, D0); $('bDuel').style.display = s.won[D0] ? 'none' : ''; cls($('bDuel'), 'hot', c.ok);
+    cls($('all'), 'on', s.abilities.a5 > 0 && !(s.staff.s0.assigned) && s.buildings.some(x => x.stack));
+    const crew = D.staff.filter(x => s.staff[x.id].assigned), slots = G.C.SLOTS + s.abilities.a6;
+    setH($('crew'), crew.map(x => `<button data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${x.id}.webp" alt=""></button>`).join('') + (crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
+    cls($('ds'), 'on', D.staff.some(x => canHire(x) || newStory(x.id))); cls($('da'), 'on', D.abilities.some(x => s.abilities[x.id] < x.max && x.cost(s.abilities[x.id]) <= s.gem));
+    cls($('dr'), 'on', dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
+    setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : '🔒 '}${d.name}${alert ? ' ❗' : ''}</button>`; }).join(''));
+  }
+  const ready = x => { const u = x.unlock; return u.type === 'building' ? s.buildings[u.v].count > 0 : u.type === 'fame' ? s.fame >= u.v : u.type === 'district' ? s.district >= u.v : s.gem >= u.v; };
+  const canHire = x => !hired(x.id) && ready(x) && s.gem >= x.gemCost;
+  const seen = id => (s.seen || {})[id] || 0;
+  const newStory = id => hired(id) && G.staffTrustStage(s, id) > seen(id);
+  const dayNo = () => Math.floor((now() + 9 * 36e5) / 864e5), dailyReady = () => dayNo() > s.lastDaily;
+  const need = x => { const u = x.unlock; return u.type === 'building' ? `${j(D.buildings[u.v].name, '을', '를')} 사면 찾아와요` : u.type === 'fame' ? `평판이 ${u.v}까지 오르면 찾아와요` : u.type === 'district' ? `${D.districts[u.v].name}에 가면 만나요` : `보석 ${u.v}개를 모으면 만나요`; };
+
+  /* ---------- 메뉴 창 ---------- */
+  const TITLES = { b: '건물', s: '직원', a: '능력', f: '은행과 시세', r: '보상과 기록' };
+  const views = {
+    b() {
+      return D.buildings.filter(b => b.d === D0).map(b => {
+        const x = s.buildings[b.id], n = qty === 'max' ? Math.max(1, G.maxBuy(s, b.id)) : qty, c = G.buyCost(s, b.id, n), has = x.count > 0, rc = G.remodelCost(s, b.id), next = [10, 25, 50, 100].find(k => x.count < k);
+        const idx = s.market[b.d];
+        return `<div class="card"><img class="th" src="assets/b${b.id}.webp" alt=""><div><h3>${b.name} ${has ? `<small>${x.count}채</small>` : ''}</h3>
+        ${has ? `<div class="stars">${'★'.repeat(x.lv)}${'☆'.repeat(10 - x.lv)}</div><p>${b.period}초마다 <b>+${won(G.rentOf(s, b.id))}</b> · 만족도 ${Math.round(x.happy)}%</p>${next ? `<p>${next}채 모으면 월세 2배 (${x.count}/${next})</p>` : ''}` : `<p>${b.period}초마다 월세 <b>${won(b.rent)}</b></p>`}
+        <div class="acts"><button class="btn wide" data-act="buy" data-b="${b.id}" data-n="${n}" ${c <= s.cash ? '' : 'disabled'}>${n > 1 ? n + '채 ' : ''}사기 ${won(c)}${idx < 90 ? ' ▼' : ''}</button>
+        ${has ? `<button class="btn g" data-act="remodel" data-b="${b.id}" ${rc <= s.cash ? '' : 'disabled'}>${isFinite(rc) ? '리모델링<br>' + won(rc) : '최고 단계'}</button><button class="btn w" data-act="sell" data-b="${b.id}">팔기</button>` : ''}</div></div></div>`;
+      }).join('');
+    },
+    s() {
+      const slots = G.C.SLOTS + s.abilities.a6, n = D.staff.filter(x => s.staff[x.id].assigned).length;
+      return `<div class="note">함께 일하는 자리 ${n}/${slots} · 얼굴을 누르면 자세히 볼 수 있어요</div><div class="people">${D.staff.map(x => { const p = s.staff[x.id], h = p.lv > 0;
+        return `<button class="pp ${h ? '' : 'lock'} ${p.assigned ? 'on' : ''}" data-act="crew" data-id="${x.id}">${p.assigned ? '<i>근무 중</i>' : ''}<span class="dot ${canHire(x) || newStory(x.id) ? 'on' : ''}">!</span><img src="assets/${x.id}.webp" alt="">${h || ready(x) ? x.name : '???'}<small>${h ? x.role + ' Lv.' + p.lv : ready(x) ? '영입 가능' : '아직 못 만남'}</small></button>`; }).join('')}</div>`;
+    },
+    a() {
+      const I = ['coin', 'flyer', 'home', 'key', 'fix', 'gift', 'staff', 'bolt'];
+      return `<div class="note">${ic('gem')} 보석은 목표·대결·경매·출석에서 얻어요</div>` + D.abilities.map((a, i) => { const lv = s.abilities[a.id], c = a.cost(lv), mx = lv >= a.max;
+        return `<div class="card">${ic(I[i], 'ii')}<div class="row"><div style="flex:1"><h3>${a.name} <small>${lv}/${a.max}</small></h3><p>${a.desc}</p></div><button class="btn" data-act="ab" data-id="${a.id}" ${!mx && c <= s.gem ? '' : 'disabled'}>${mx ? '완료' : ic('gem') + ' ' + c}</button></div></div>`; }).join('');
+    },
+    f() {
+      const lim = G.creditLimit(s), left = Math.max(0, lim - s.debt), g = G.starsGain(s), can = s.district >= 2 && g > 0;
+      const line = h => { const w = 100 / Math.max(1, h.length - 1); return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline fill="none" stroke="#c98a1b" stroke-width="2" vector-effect="non-scaling-stroke" points="${h.map((v, i) => `${(i * w).toFixed(1)},${(30 - (v - 70) / 80 * 30).toFixed(1)}`).join(' ')}"/></svg>`; };
+      return `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('chart')} 동네 시세</h3><p>100보다 낮으면 싸게 사고, 높으면 비싸게 팔 수 있어요</p>${D.districts.slice(0, s.district + 1).map(d => `<div class="mk"><span>${d.name}</span>${line(hist[d.id])}<b class="${s.market[d.id] >= 100 ? 'up' : 'dn'}">${s.market[d.id]}${s.market[d.id] >= 100 ? '▲' : '▼'}</b></div>`).join('')}</div></div>
+      <div class="card">${ic('bank', 'ii')}<div><h3>해바라기 은행</h3><p>빌린 돈 <b class="up">${won(s.debt)}</b> · 더 빌릴 수 있는 돈 ${won(left)}</p><p>한 달(30초)마다 이자 2%가 나가요</p><div class="acts"><button class="btn" data-act="loan" data-f=".5" ${left >= 1 ? '' : 'disabled'}>절반 빌리기</button><button class="btn" data-act="loan" data-f="1" ${left >= 1 ? '' : 'disabled'}>모두 빌리기</button><button class="btn g" data-act="repay" ${s.debt > 0 && s.cash > 0 ? '' : 'disabled'}>갚기</button></div></div></div>
+      <div class="card">${ic('month', 'ii')}<div><h3>지난달 정산</h3>${lastMonth ? `<p>번 돈 <b>+${won(lastMonth.income)}</b></p><p>세금 ${won(lastMonth.tax)} · 이자 ${won(lastMonth.interest)}</p>` : '<p>첫 달이 지나면 보여 드릴게요</p>'}<p>내 총재산 <b>${won(G.netWorth(s))}</b></p></div></div>
+      <div class="card">${ic('crane', 'ii')}<div><h3>도시 재개발 <small>별 ${s.stars}개 (월세 +${s.stars * 5}%)</small></h3><p>처음부터 다시 시작하는 대신, 월세가 영원히 오르는 별을 받아요. 직원·능력·보석은 그대로예요.</p><div class="acts"><button class="btn r" data-act="redev" ${can ? '' : 'disabled'}>${s.district < 2 ? '도심 업무지구부터 가능' : `별 ${G.fmt(g)}개 받고 재개발`}</button></div></div></div>`;
+    },
+    r() {
+      const dr = dailyReady(), k = s.dailyIndex, list = D.achievements.slice().sort((a, b) => rank(a) - rank(b));
+      return `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gift')} 매일 출석 선물</h3><div class="days" style="margin:8px 0">${D.daily.map((d, i) => `<div class="${i < k || (!dr && k === 0 && s.lastDaily > 0) ? 'got' : i === k && dr ? 'now' : ''}">${d.day}일${ic('gem')}${d.gem}</div>`).join('')}</div><button class="btn wide" style="width:100%" data-act="daily" ${dr ? '' : 'disabled'}>${dr ? '오늘 선물 받기' : '내일 또 만나요'}</button></div></div>` +
+        list.map(a => { const v = aprog(a), ok = v >= a.goal, got = s.ach[a.id]; return `<div class="card ${got ? 'off' : ''}">${ic('trophy', 'ii')}<div class="row"><div style="flex:1"><h3>${atext(a)}</h3><p>${got ? '받았어요' : `${G.fmt(Math.min(v, a.goal))} / ${G.fmt(a.goal)}`}</p><div class="pb"><i style="width:${Math.min(100, v / a.goal * 100).toFixed(0)}%"></i></div></div><button class="btn" data-act="ach" data-id="${a.id}" ${ok && !got ? '' : 'disabled'}>${ic('gem')} ${a.gem}</button></div></div>`; }).join('') +
+        `<div class="card" style="grid-template-columns:1fr"><div><h3>설정</h3><div class="acts"><button class="btn w" data-act="mute">소리 ${muted ? '켜기' : '끄기'}</button><button class="btn w" data-act="intro">처음 이야기 다시 보기</button><button class="btn w" data-act="reset">처음부터 새로 하기</button></div></div></div>`;
+    }
+  };
+  const rank = a => s.ach[a.id] ? 2 : aprog(a) >= a.goal ? 0 : 1;
+  const wide = () => innerWidth >= 900;
+  function openTab(t) {
+    if (tab === t && !wide()) t = null;
+    tab = t || (wide() ? 'b' : null); html.p = null;
+    cls($('panel'), 'on', tab); document.querySelectorAll('#nav button').forEach(b => cls(b, 'on', b.dataset.t === tab));
+    drawPanel(); if (tab) $('pbody').scrollTop = 0;
+  }
+  function drawPanel() {
+    if (!tab) return;
+    set($('ptitle'), tab === 'b' ? D.districts[D0].name : TITLES[tab]);
+    setH($('pseg'), tab === 'b' ? [1, 10, 'max'].map(n => `<button data-act="qty" data-n="${n}" class="${qty === n ? 'on' : ''}">${n === 'max' ? '최대' : n + '채'}</button>`).join('') : '');
+    $('pseg').style.display = tab === 'b' ? '' : 'none';
+    const h = views[tab](); if (h !== html.p && !holding) { html.p = h; $('pbody').innerHTML = h; }
+  }
+
+  /* ---------- 큰 창 ---------- */
+  function open(kind, h) { modal = kind; html.m = h; $('modal').innerHTML = h; cls($('modal'), 'on', true); }
+  function close() { modal = null; html.m = null; cls($('modal'), 'on', false); $('modal').innerHTML = ''; nextQueue(); }
+  const later = f => { queue.push(f); nextQueue(); };
+  function nextQueue() { if (!modal && queue.length) queue.shift()(); }
+  const box = h => `<div class="box">${h}</div>`;
+  let scene = null;
+  function play(lines, opt = {}) { scene = { lines, i: 0, ...opt }; drawScene(); }
+  function drawScene() {
+    const c = scene, l = c.lines[c.i], f = l.face !== undefined ? l.face : face(l.who), last = c.i === c.lines.length - 1;
+    open('scene', `<div class="talkbox" data-act="${last && c.choices ? '' : 'next'}" style="background-image:linear-gradient(#0003,#0006),url(assets/${c.bg || 'title'}.webp)">${c.lines.length > 2 ? '<button class="skip" data-act="skip">건너뛰기</button>' : ''}
+      ${f ? `<img class="who" src="assets/${f}.webp" alt="">` : '<span></span>'}<div class="say"><b class="n">${W(l.who)}</b><div class="tx">${W(l.text)}</div>${last && c.choices ? `<div class="acts" style="flex-direction:column;margin-top:12px">${c.choices.map((x, i) => `<button class="btn ${i ? 'w' : ''}" style="padding:11px;font-size:14px" data-act="choice" data-i="${i}">${W(x)}</button>`).join('')}</div>` : '<span class="nx">누르면 다음 ▼</span>'}</div></div>`);
+  }
+  function endScene(i) { const c = scene; scene = null; if (c.end) c.end(i); if (!scene && modal === 'scene') close(); }
+
+  function talkModal(b) {
+    const R = [[0, 4], [4, 4], [8, 4], [12, 3], [15, 3]][D.buildings[b].d], t = T.talks[R[0] + (s.stats.talk + b) % R[1]], hint = c => { const p = []; if (c.cash > 0) p.push('돈▲'); if (c.cash < 0) p.push('돈▼'); if (c.happy > 0) p.push('만족▲'); if (c.happy < 0) p.push('만족▼'); if (c.fame > 0) p.push('평판▲'); if (c.fame < 0) p.push('평판▼'); if (c.gem) p.push('보석'); return ` (${p.join(' ')})`; };
+    later(() => play([{ who: `${t.who} · ${D.buildings[b].name}`, text: t.text, face: null }], { bg: 'map' + D.buildings[b].d, choices: t.choices.map(c => c.label + hint(c)), end(i) {
+      const c = t.choices[i], r = G.answerTalk(s, b, { cash: c.cash * Math.max(G.perSec(s), 2000), happy: c.happy, fame: c.fame, gem: c.gem });
+      if (!r.ok) return; snd.ding();
+      play([{ who: '그 뒤', text: `${c.result} ${r.cash ? `(${r.cash > 0 ? '+' : '-'}${won(Math.abs(r.cash))})` : ''}${r.gem ? ` 보석 +${r.gem}` : ''}`, face: null }], { bg: 'map' + D.buildings[b].d });
+    } }));
+  }
+  function staffModal(id) {
+    const x = D.staff.find(q => q.id === id), p = s.staff[id], h = p.lv > 0, st = G.staffTrustStage(s, id), c = G.staffCost(s, id), nx = [30, 70, 120][st];
+    if (!h && !ready(x)) { toast(need(x)); return; }
+    open('staff:' + id, box(`<div class="row" style="align-items:flex-start"><img src="assets/${id}.webp" alt="" style="width:132px;border-radius:16px"><div style="flex:1"><h2 style="text-align:left">${x.name}</h2><p>${x.role}${h ? ` · Lv.${p.lv}` : ''}</p><p style="margin-top:6px;color:#a86400">${x.desc}</p></div></div>
+      <p style="background:#fff;border-radius:12px;padding:10px 13px">“${W(speech(id))}”</p>
+      ${h ? `<div><b>신뢰도 ${Math.floor(p.trust)}${nx ? ` / ${nx}` : ''}</b><div class="pb"><i style="width:${Math.min(100, p.trust / 1.2)}%"></i></div><p style="font-size:12px;margin-top:4px">같이 일하면 저절로 올라요. 오르면 이야기가 열립니다.</p></div>
+      <div class="acts">${T.staff[id].stories.map((q, i) => `<button class="btn ${i < st ? 'b' : ''} wide" data-act="story" data-id="${id}" data-i="${i}" ${i < st ? '' : 'disabled'}>${i < st ? (i >= seen(id) ? '새 ' : '') + W(q.title) : `이야기 ${i + 1}`}</button>`).join('')}</div>
+      <div class="acts"><button class="btn ${p.assigned ? 'w' : 'g'} wide" data-act="assign" data-id="${id}">${p.assigned ? '쉬게 하기' : '함께 일하기'}</button><button class="btn wide" data-act="slv" data-id="${id}" ${c <= s.gem ? '' : 'disabled'}>${isFinite(c) ? `레벨 올리기 ${ic('gem')}${c}` : '최고 레벨'}</button><button class="btn w wide" data-act="gift" data-id="${id}" ${st < 3 && s.gem >= 2 ? '' : 'disabled'}>선물 ${ic('gem')}2</button></div>` : `<button class="btn g" style="padding:14px;font-size:16px" data-act="hire" data-id="${id}" ${s.gem >= x.gemCost ? '' : 'disabled'}>${x.gemCost ? `영입하기 ${ic('gem')} ${x.gemCost}` : '함께 일하기로 하기'}</button>`}
+      <button class="btn w" data-act="close">닫기</button>`));
+  }
+  function sellModal(b, n = 1) {
+    const x = s.buildings[b]; if (!x.count) return close(); n = Math.min(n, x.count);
+    open('sell', box(`<h2>${D.buildings[b].name} 팔기</h2><img src="assets/b${b}.webp" alt="" style="width:130px;margin:auto"><p style="text-align:center">가진 ${x.count}채 가운데 몇 채를 파시겠어요?<br>지금 시세 ${s.market[D.buildings[b].d]} (100이 보통)</p>
+      <div class="acts">${[...new Set([1, Math.min(10, x.count), x.count])].map(k => `<button class="btn wide" data-act="dosell" data-b="${b}" data-n="${k}">${k}채 팔기</button>`).join('')}</div><button class="btn w" data-act="close">그만두기</button>`));
+  }
+  function confirmBox(t, d, act) { open('confirm', box(`<h2>${t}</h2><p style="text-align:center">${d}</p><div class="acts"><button class="btn w wide" data-act="close">아니요</button><button class="btn r wide" data-act="${act}">네</button></div>`)); }
+
+  /* 경매 */
+  function auctionView() {
+    const a = s.auction, B = D.buildings[a.b], me = a.leader === 3, names = ['남색 모자 신사', '진주 목걸이 사모님', '선글라스 청년'];
+    return `<div class="scene" style="background-image:url(assets/auction.webp)"><h2>오늘의 경매</h2><div style="text-align:center"><img src="assets/b${a.b}.webp" alt="" style="width:min(46vw,210px);margin:auto;filter:drop-shadow(0 8px 14px #000)"><h2>${B.name} 1채</h2><p>평소 값은 ${won(a.base)}쯤 합니다</p></div>
+      <div style="text-align:center"><p>지금 부른 값</p><div style="font-size:33px;font-weight:900;color:var(--gold2);text-shadow:0 2px 6px #000">${won(a.price)}</div><p style="font-weight:900;font-size:16px">${a.phase === 1 ? '곧 시작합니다' : a.leader < 0 ? '아직 아무도 손들지 않았어요' : me ? '👑 사장님이 가장 높아요!' : `${j(names[a.leader], '이', '가')} 가장 높아요`}</p></div>
+      <div style="display:grid;gap:9px">${a.phase === 1 ? '<button class="hit" data-act="astart">경매 시작하기</button>' : `<button class="hit" data-act="abid" ${me ? 'disabled style="opacity:.55"' : ''}>${me ? '기다리는 중…' : '손들기! (조금 더 비싸게)'}</button>`}<button class="btn w" data-act="apass">${a.phase === 1 ? '이번엔 안 할래요' : '포기하기'}</button></div></div>`;
+  }
+  /* 대결 */
+  function duelStart() {
+    const r = T.rivals[D0], c = G.canDuel(s, D0), d = D.districts[D0], miss = D.buildings.filter(b => b.d === D0 && !s.buildings[b.id].count);
+    if (s.duel.active) return;
+    const rate = D.buildings.filter(b => b.d === D0).reduce((v, b) => v + b.rent / b.period, 0) * G.C.DUEL_RATE[D0];
+    open('duel0', box(`<div class="row"><img src="assets/${D0 === 4 ? 'boss' : 'tower'}.webp" alt="" style="width:112px;border-radius:14px"><div><h2 style="text-align:left">${W(r.name)}</h2><p>${W(r.title)}</p></div></div><p style="background:#fff;border-radius:12px;padding:11px 14px">“${W(r.taunt)}”</p>
+      <p><b>20초 동안 월세 벌기 대결!</b> 이기면 ${D0 < 4 ? j(D.districts[D0 + 1].name, '이', '가') + ' 열려요' : '이야기의 마지막이 열려요'}.</p>
+      <p>${miss.length ? '❌' : '✅'} 이 구역 건물 6가지 모두 갖기${miss.length ? ` (남은 것: ${miss.map(b => b.name).join(', ')})` : ''}<br>${s.fame >= d.fameReq ? '✅' : '❌'} 평판 ${G.fmt(s.fame)} / ${d.fameReq}<br>💪 상대는 1초에 ${won(rate)}쯤, 나는 ${won(G.perSec(s))}</p>
+      <div class="acts"><button class="btn w wide" data-act="close">나중에</button><button class="btn r wide" data-act="dgo" ${c.ok ? '' : 'disabled'}>대결 시작!</button></div>`));
+  }
+  function duelView() {
+    const d = s.duel, sk = [['홍보전', '4초간 2배'], ['깜짝 할인', '5초치 한 번에'], ['단골 총출동', '상대 3초 정지']], r = T.rivals[d.d], p = d.me / Math.max(1, d.me + d.enemy) * 100;
+    return `<div class="scene" style="background-image:url(assets/duel.webp)"><h2>${Math.ceil(d.left)}초 남았어요!</h2><div class="vs"><figure><img src="assets/s0.webp" alt="">우리 회사<br>${won(d.me)}</figure><figure><img src="assets/${d.d === 4 ? 'boss' : 'tower'}.webp" alt="" ${d.stop > 0 ? 'style="filter:grayscale(1)"' : ''}>${W(r.name)}<br>${won(d.enemy)}</figure></div>
+      <div><div class="tug"><i style="width:${p.toFixed(1)}%"></i></div></div><div class="sk">${sk.map((x, i) => `<button data-act="dsk" data-i="${i}" ${d.cd[i] > 0 ? 'disabled' : ''}>${d.cd[i] > 0 ? Math.ceil(d.cd[i]) + '초' : x[0]}<small>${x[1]}</small></button>`).join('')}</div><button class="hit" data-act="dtap">두드려서 손님 부르기! ${d.boost > 0 ? '🔥2배' : ''}</button></div>`;
+  }
+  // 빠르게 바뀌는 창은 누르는 중에 갈아 끼우지 않음
+  function drawModal() {
+    if (modal === 'auction') { if (!s.auction.phase) return close(); const h = auctionView(); if (h !== html.m && !holding) { html.m = h; $('modal').innerHTML = h; } }
+    if (modal === 'duel' && s.duel.active) { const h = duelView(); if (h !== html.m) { html.m = h; if (!holding || now() - holding > 300) $('modal').innerHTML = h; } }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  function handle(ev) {
+    let got = 0;
+    for (const e of ev) {
+      const vis = e.b !== undefined && D.buildings[e.b].d === D0;
+      if (e.type === 'collected') { got += e.cash; if (vis && !modal) flyLot(e.b, '+' + G.fmt(e.cash).split(' ')[0]); }
+      else if (e.type === 'repairLate' && vis) toast(`${D.buildings[e.b].name} 수리가 늦어 세입자가 서운해해요`);
+      else if (e.type === 'repair' && e.auto && vis) flyLot(e.b, '수리 완료!');
+      else if (e.type === 'market') {
+        let nws = null;
+        if (Math.random() < 0.35) { nws = T.news.filter(n => n.d <= s.district)[Math.floor(Math.random() * T.news.filter(n => n.d <= s.district).length)]; s.market = s.market.map((v, i) => nws.d < 0 || nws.d === i ? Math.max(70, Math.min(150, v + nws.idx)) : v); }
+        s.market.forEach((v, i) => { hist[i].push(v); if (hist[i].length > 24) hist[i].shift(); });
+        if (nws) { set($('news'), '📰 ' + nws.text); cls($('news'), 'on', true); clearTimeout(html.nt); html.nt = setTimeout(() => cls($('news'), 'on', false), 6500); }
+      }
+      else if (e.type === 'auctionOffer') { toast(`경매가 열렸어요! ${D.buildings[e.b].name}`); snd.ding(); }
+      else if (e.type === 'auctionTick' && modal === 'auction') snd.tap();
+      else if (e.type === 'auctionEnd') { if (e.won) { const f = () => open('won', box(`<h2>낙찰! 🎉</h2><img src="assets/b${e.b}.webp" alt="" style="width:170px;margin:auto"><p style="text-align:center">${D.buildings[e.b].name} 1채를 ${won(e.price)}에 샀습니다.<br>덤으로 ${e.gem ? `보석 ${e.gem}개` : '리모델링 1단계'}까지!</p><button class="btn" data-act="close">좋았어</button>`)); snd.win(); if (modal === 'auction') f(); else later(f); buildMap(); } else if (modal === 'auction') { toast('다른 사람이 가져갔어요. 다음 기회에!'); snd.lose(); close(); } }
+      else if (e.type === 'month') { lastMonth = e; if (!modal) toast(`월말 정산 · 세금과 이자 ${won(e.paid)}`); }
+      else if (e.type === 'duelEnd') duelEnd(e);
+      else if (e.type === 'staffReady') { const x = D.staff.find(q => q.id === e.id); toast(e.stage ? `${x.name}의 새 이야기가 열렸어요` : `${x.name} 님이 함께 일하고 싶어 해요`); snd.ding(); }
+      else if (e.type === 'missionDone') snd.ding();
+    }
+  }
+  function duelEnd(e) {
+    const r = T.rivals[e.d], bg = 'duel', f = e.d === 4 ? 'boss' : 'tower'; e.won ? snd.win() : snd.lose(); save();
+    play([{ who: r.name, text: e.won ? r.win : r.lose, face: f }], { bg, end() {
+      if (!e.won) { toast('건물을 더 키워서 다시 도전해 보세요'); return; }
+      if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>월세 받는 날, 끝까지 해냈어요!</h2><p style="text-align:center">이제 재개발을 하거나, 이대로 계속 키울 수 있어요.</p><button class="btn" data-act="close">계속하기</button>`)); } }); return; }
+      open('open', box(`<h2>${D.districts[e.d + 1].name} 진출!</h2><img class="hero" src="assets/map${e.d + 1}.webp" alt=""><p style="text-align:center">새 건물 6가지를 살 수 있어요. 보석 ${e.gem}개도 받았습니다.</p><button class="btn g" data-act="godist" data-d="${e.d + 1}">바로 가 보기</button>`));
+    } });
+  }
+
+  /* ---------- 누르기 ---------- */
+  const collect = b => { const r = G.collect(s, b); if (r.ok) { flyLot(b, '+' + G.fmt(r.cash).split(' ')[0], r.stack >= 3); snd.coin(); drawMap(); } };
+  function flyerTap(e) { const r = G.tap(s, now()), a = $('flyer').getBoundingClientRect(); fly(e.clientX || a.left + a.width / 2, (e.clientY || a.top) - 14, `+${G.fmt(r.cash).split(' ')[0]}${r.crit ? ' 대박!' : ''}`, r.crit); r.crit ? snd.coin() : snd.tap(); }
+  const goDist = d => { if (d > s.district) { toast(`${D.districts[d - 1].name} 대결에서 이기면 열려요`); snd.no(); return; } D0 = d; buildMap(); html.p = null; draw(true); };
+  const acts = {
+    lot(e, d) { const b = +d.b, x = s.buildings[b]; if (x.stack) return collect(b); if (!x.count) { does(G.buy(s, b, 1), `${D.buildings[b].name}의 주인이 됐어요!`, 'buy'); drawMap(); return; } if (tab !== 'b') openTab('b'); },
+    rent(e, d) { collect(+d.b); }, fix(e, d) { const b = +d.b, r = G.repair(s, b); if (r.ok) { flyLot(b, '고쳤어요! 평판▲', true); snd.up(); drawMap(); } else { toast(r.reason); snd.no(); } }, talk(e, d) { if (!modal) talkModal(+d.b); },
+    dist(e, d) { goDist(+d.d); }, godist(e, d) { close(); goDist(+d.d); openTab(wide() ? 'b' : null); },
+    tab(e, d) { openTab(d.t); }, xtab() { openTab(null); }, qty(e, d) { qty = d.n === 'max' ? 'max' : +d.n; html.p = null; drawPanel(); },
+    buy(e, d) { const first = !s.buildings[+d.b].count; does(G.buy(s, +d.b, +d.n), first ? `${D.buildings[+d.b].name}의 주인이 됐어요!` : '', 'buy'); }, remodel(e, d) { const b = +d.b; if (does(G.remodel(s, b), `${j(D.buildings[b].name, '이', '가')} 더 멋져졌어요`)) flyLot(b, '리모델링!', true); },
+    sell(e, d) { sellModal(+d.b); }, dosell(e, d) { const r = G.sell(s, +d.b, +d.n); close(); does(r, r.ok ? `${won(r.cash)}에 팔았어요` : '', 'coin'); },
+    crew(e, d) { staffModal(d.id); }, hire(e, d) { if (does(G.hire(s, d.id), '', 'win')) { G.assign(s, d.id); const x = D.staff.find(q => q.id === d.id); close(); play([{ who: x.name, text: T.staff[d.id].hello[0] }, { who: x.name, text: `앞으로 잘 부탁드려요. ${x.desc}` }], { bg: 'map' + D0 }); } },
+    assign(e, d) { does(s.staff[d.id].assigned ? G.unassign(s, d.id) : G.assign(s, d.id)); staffModal(d.id); }, slv(e, d) { does(G.levelStaff(s, d.id)); staffModal(d.id); }, gift(e, d) { does(G.gift(s, d.id), '고마워해요! 신뢰도가 올랐어요'); staffModal(d.id); },
+    story(e, d) { const i = +d.i, q = T.staff[d.id].stories[i]; s.seen = s.seen || {}; s.seen[d.id] = Math.max(seen(d.id), i + 1); play(q.lines, { bg: 'map' + Math.min(4, D.staff.findIndex(x => x.id === d.id) % 5) }); },
+    ab(e, d) { does(G.upAbility(s, d.id), '능력이 좋아졌어요'); }, loan(e, d) { const left = Math.floor((G.creditLimit(s) - s.debt) * +d.f * 0.999); does(G.loan(s, left), `${won(left)}을 빌렸어요`, 'coin'); }, repay() { does(G.repay(s, Math.min(s.debt, s.cash)), '빌린 돈을 갚았어요', 'coin'); },
+    redev() { confirmBox('재개발할까요?', `지금 건물과 현금은 사라지고, 별 ${G.fmt(G.starsGain(s))}개를 받아요.`, 'doredev'); }, doredev() { const r = G.redevelop(s); close(); if (does(r, r.ok ? `별 ${G.fmt(r.gain)}개를 받았어요!` : '', 'win')) goDist(0); },
+    daily() { const r = G.claimDaily(s, now()); does(r, r.ok ? `보석 ${r.gem}개와 ${won(r.cash)}을 받았어요` : '', 'win'); }, ach(e, d) { const r = G.claimAch(s, d.id); does(r, r.ok ? `보석 ${r.gem}개!` : '', 'win'); },
+    mission() { const m = G.mission(s); if (!m) return; if (m.done) { const r = G.claimMission(s); does(r, `${won(r.cash)}과 보석 ${r.gem}개를 받았어요`, 'win'); return; } const M = D.missions[m.i], t = mgo(M); if (M.type === 'own' || M.type === 'duelWin') { const d = M.type === 'own' ? D.buildings[M.a].d : M.a; if (d <= s.district && d !== D0) goDist(d); } if (M.type === 'duelWin') return duelStart(); if (t) { if (tab !== t) openTab(t); } else toast(mhint(M)); },
+    flyer: flyerTap, all() { const r = G.collectAll(s); if (r.ok) { toast(`모두 ${won(r.cash)} 받았어요`); snd.coin(); drawMap(); } },
+    speed() { const n = s.speed % (1 + s.abilities.a7) + 1; if (!s.abilities.a7) { toast('능력 메뉴의 빨리 감기를 배우면 빨라져요'); return; } G.setSpeed(s, n); snd.tap(); drawHud(); },
+    auction() { if (!s.auction.phase) { toast(`다음 경매까지 ${Math.max(1, Math.ceil((G.C.AUCTION_INTERVAL - s.auctionTimer) / s.speed))}초쯤 남았어요`); return; } open('auction', auctionView()); }, astart() { G.startAuction(s); drawModal(); }, abid() { const r = G.bid(s); if (r.ok) snd.up(); else { toast(r.reason); snd.no(); } holding = false; drawModal(); }, apass() { G.passAuction(s); close(); },
+    duel() { duelStart(); }, dgo() { const r = G.startDuel(s, D0); if (r.ok) { open('duel', duelView()); snd.win(); } else toast(r.reason); }, dtap(e) { G.duelTap(s); snd.tap(); fly(e.clientX, e.clientY - 20, '손님 왔어요!'); }, dsk(e, d) { if (G.duelSkill(s, +d.i).ok) snd.up(); },
+    next() { if (scene.i < scene.lines.length - 1) { scene.i++; snd.tap(); drawScene(); } else endScene(); }, skip() { endScene(); }, choice(e, d) { endScene(+d.i); }, close() { close(); },
+    mute() { muted = !muted; store.set('rentday_mute', muted ? '1' : ''); html.p = null; drawPanel(); }, intro() { play(T.intro, { bg: 'title' }); },
+    reset() { confirmBox('정말 처음부터 할까요?', '지금까지 키운 건물과 직원이 모두 사라지고, 되돌릴 수 없어요.', 'doreset'); }, doreset() { wiped = true; store.del(KEY); location.reload(); },
+    start() { snd.win(); close(); if (!s.intro) { s.intro = 1; play(T.intro, { bg: 'title', end: welcome }); } else welcome(); },
+    offline() { const r = G.claimOffline(s); close(); if (r.ok) { toast(`${won(r.cash)}을 받았어요`); snd.win(); } }
+  };
+  function welcome() {
+    if (offline0 > 60) { const q = G.offline(s, now()); offline0 = 0; if (q.cash > 0) later(() => open('off', box(`<img class="hero" src="assets/title.webp" alt=""><h2>다녀오셨어요?</h2><p style="text-align:center">${q.seconds >= 3600 ? Math.floor(q.seconds / 3600) + '시간 ' : ''}${Math.floor(q.seconds / 60) % 60}분 동안 직원들이 월세를 모아 뒀어요.</p><div class="big">+${won(q.cash)}</div><button class="btn" style="padding:14px;font-size:16px" data-act="offline">받기</button>`))); }
+    if (gift) { gift = false; s.gem += 10; later(() => open('g', box(`<img class="hero" src="assets/title.webp" alt=""><h2>새 게임으로 바뀌었어요</h2><p style="text-align:center">예전에 해 주신 분께 감사 선물로 <b>보석 10개</b>를 드려요. 예전 기록은 새 게임과 달라서 이어지지 않아요.</p><button class="btn" data-act="close">고마워요</button>`))); }
+  }
+  document.addEventListener('pointerdown', () => { holding = now(); }, true);
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => setTimeout(() => { holding = false; }, 60), true));
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-act]');
+    if (t && !t.disabled && t.dataset.act && acts[t.dataset.act]) { e.stopPropagation(); if (s) acts[t.dataset.act](e, t.dataset); return; }
+    if (!t && e.target.closest('#stage') && !tab) flyerTap(e); else if (!t && e.target.closest('#stage') && tab && !wide()) openTab(null);
+  });
+  document.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (modal === 'scene' && !(scene.choices && scene.i === scene.lines.length - 1)) acts.next(); else if (!modal) flyerTap({}); } if (e.code === 'Escape' && modal && !['scene', 'duel', 'auction', 'title', 'off'].includes(modal)) close(); });
+
+  /* ---------- 돌리기 ---------- */
+  function draw(all) { drawHud(); drawMap(); if (all) drawPanel(); }
+  let t0 = now(), n = 0, saveAt = 0;
+  function loop() {
+    const t = now(), dt = (t - t0) / 1000; t0 = t;
+    if (modal === 'title') return;
+    if (dt > 60) { offline0 = dt; welcome(); return; }           // 오래 쉬었다 온 경우
+    if (modal === 'off') return;
+    if (!(modal === 'scene' || modal === 'confirm')) handle(G.tick(s, dt, t)); else s.last = t; // 이야기를 읽는 동안은 멈춤
+    drawModal();
+    if (modal !== 'duel' && modal !== 'auction' && modal !== 'scene') { if (n % 2 === 0) draw(false); if (n % 5 === 0) drawPanel(); }
+    n++; if (t > saveAt) { saveAt = t + 5000; save(); }
+  }
+  let gift = false;
+  function boot() {
+    const raw = store.get(KEY); muted = store.get('rentday_mute') === '1';
+    s = raw ? G.load(raw, now()) : G.newState(now());
+    if (raw) { try { const o = JSON.parse(raw); s.seen = o.seen && typeof o.seen === 'object' ? o.seen : {}; s.intro = o.intro ? 1 : 0; } catch (_) {} offline0 = (now() - s.last) / 1000; }
+    else gift = !!store.get('daegunmulju_tycoon_clean_v11');
+    D0 = s.district; buildMap(); openTab(null); draw(true);
+    open('title', `<div class="talkbox" style="background-image:linear-gradient(#0000 55%,#0008),url(assets/title.webp)"><div class="logo">월세 받는 날<small>골목 빌라에서 달 기지까지</small></div><button class="btn start" data-act="start">${s.intro ? '이어서 하기' : '시작하기'}</button></div>`);
+    setInterval(loop, 100); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    let w = wide(); addEventListener('resize', () => { if (wide() !== w) { w = wide(); openTab(null); } });
+  }
+  window.RentDay = { get s() { return s; }, open: acts };
+  boot();
+})();

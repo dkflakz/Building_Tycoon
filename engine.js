@@ -1,0 +1,505 @@
+(function (root) {
+  'use strict';
+
+  const C = {
+    START: 300000, MAX: 1e38, DAY: 1, MONTH: 30,
+    PRICE: 1000000, GROW: 5.6, MULT: 1.13, PAY0: 45, PAYG: 1.18,
+    PERIOD: [4, 6, 8, 10, 14, 20], FAME_REQ: [15, 120, 350, 800, 1500],
+    REMODEL_MAX: 10, REMODEL_MULT: 1.5, REMODEL_COST: 3, REMODEL_GROW: 2.6,
+    MILESTONES: [10, 25, 50, 100], MILESTONE_MULT: 2, STACK: 3,
+    HAPPY: 80, HAPPY_MIN: 0.5, HAPPY_MAX: 1.25,
+    REPAIR_INTERVAL: 40, REPAIR_TIMEOUT: 25, REPAIR_LOSS: 15, REPAIR_GAIN: 5,
+    REPAIR_COST: 0.25, TALK_INTERVAL: 70, REPAIR_FAME: 1, BUY_FAME: 0.5,
+    TAP_BASE: 10000, TAP_RATE: 0.06, CRIT: 0.08, CRIT_MULT: 5,
+    COMBO_MS: 650, COMBO_STEP: 0.05, COMBO_MAX: 2,
+    MARKET_MIN: 70, MARKET_MAX: 150, MARKET_INTERVAL: 15, MARKET_STEP: 9,
+    SELL: 0.8, CREDIT: 0.4, FAME_CREDIT: 100000, INTEREST: 0.02, TAX: 0.04,
+    AUCTION_INTERVAL: 150, AUCTION_OFFER: 30, AUCTION_STEP: 1.2,
+    AUCTION_START: 0.4, AUCTION_RISE: 1.06, RIVAL_MIN: 0.6, RIVAL_MAX: 1.2,
+    AUCTION_GEM: 3, AUCTION_REMODEL: 0.5, AUCTION_FAME: 3,
+    DUEL_TIME: 20, DUEL_CD: 8, DUEL_BOOST: 4, DUEL_BURST: 5, DUEL_STOP: 3,
+    DUEL_TAP: 0.12, DUEL_GEM: 10, DUEL_FAME: 10, DUEL_RATE: [6, 26, 45, 70, 110],
+    STAR_UNIT: 1e12, STAR_BONUS: 0.05, REDEV_DISTRICT: 2,
+    OFFLINE_RATE: 0.5, OFFLINE_HOURS: 4, OFFLINE_ADD: 2,
+    TRUST: [30, 70, 120], TRUST_RATE: 1 / 60, GIFT_TRUST: 10, GIFT_COST: 2,
+    STAFF_MAX: 10, STAFF_GROW: 0.12, STAFF_LEVEL_COST: 2, SLOTS: 2,
+    STAFF_EFFECT: [1, 1, 0.2, 0.2, 0.05, 0.15, 0.2, 0.2],
+    AUTO_COLLECT: 3, AUTO_REPAIR: 3, PERIOD_CUT: 0.1, DISCOUNT_CAP: 0.19,
+    AB_RENT: 0.1, AB_TAP: 0.25, AB_BUY: 0.02, AB_HAPPY: 0.1,
+    DAILY_MS: 86400000, DAILY_OFFSET: 9 * 3600000, MAX_TICK: 86400,
+    MISSION_CASH: 30, MISSION_GEM: 2, ACH_GEM: 3
+  };
+  const G = { rng: Math.random, C };
+  const min = Math.min, max = Math.max, floor = Math.floor, pow = Math.pow;
+  const clamp = (x, a, b) => min(b, max(a, x));
+  const num = (x, fallback = 0) => Number.isFinite(x) ? x : fallback;
+  const money = x => clamp(Number.isNaN(x) ? 0 : x, 0, C.MAX);
+  const time = t => max(0, num(t, Date.now()));
+  const rand = () => clamp(num(G.rng()), 0, 0.9999999999999999);
+  const pick = a => a[floor(rand() * a.length)];
+  const ok = (x = {}) => ({ ok: true, reason: '', ...x });
+  const fail = reason => ({ ok: false, reason });
+  const valid = (i, n = 30) => Number.isInteger(i) && i >= 0 && i < n;
+  const positive = n => Number.isFinite(n) && n > 0;
+  const districts = ['햇살 골목', '역 앞 상가', '도심 업무지구', '바다 신도시', '달 기지']
+    .map((name, id) => ({ id, name, fameReq: C.FAME_REQ[id] }));
+  const buildings = [
+    '해바라기 빌라', '골목 분식집', '동네 편의점', '옥탑방 하숙집', '24시 빨래방', '벽돌 상가주택',
+    '로스터리 카페', '소금빵 베이커리', '헬스장 건물', '동네 병원', '학원 빌딩', '멀티플렉스 극장',
+    '공유 오피스', '스타트업 사옥', '비즈니스 호텔', '방송국', '백화점', '유리 타워',
+    '해변 펜션', '요트 클럽', '수족관', '대관람차', '리조트 호텔', '등대 전망 타워',
+    '달 온실', '우주 정거장 여관', '로봇 공장', '월면 돔 쇼핑몰', '지구 전망 호텔', '달의 궁전'
+  ].map((name, id) => {
+    const raw = C.PRICE * pow(C.GROW, id), unit = pow(10, floor(Math.log10(raw)) - 1), price = Math.round(raw / unit) * unit, period = C.PERIOD[id % 6];
+    return { id, d: floor(id / 6), name, price, rent: Math.round(price / (C.PAY0 * pow(C.PAYG, id)) * period), period };
+  });
+  const staff = [
+    ['한서윤', '수금 담당', '미수금을 자동으로 수금합니다.', 'building', 0, 0],
+    ['오민재', '시설 담당', '현금이 충분하면 자동으로 수리합니다.', 'building', 1, 2],
+    ['윤다온', '홍보 담당', '평판과 알바 수입이 증가합니다.', 'fame', 10, 3],
+    ['최이든', '회계 담당', '대출 이자와 세금을 절감합니다.', 'fame', 25, 4],
+    ['강하루', '매입 담당', '건물 구매 가격을 할인합니다.', 'district', 1, 5],
+    ['문가람', '설계 담당', '리모델링 비용을 줄이고 효과를 높입니다.', 'district', 2, 6],
+    ['장세아', '협상 담당', '경매 한도와 상담 보상을 개선합니다.', 'district', 3, 8],
+    ['삐삐', '관리 로봇', '오프라인 수입이 늘고 월세 주기가 짧아집니다.', 'gem', 15, 15]
+  ].map(([name, role, desc, type, v, gemCost], i) => ({ id: 's' + i, name, role, desc, unlock: { type, v }, gemCost }));
+  const abilities = [
+    ['월세+', '모든 월세가 증가합니다.', 20, 2], ['알바+', '알바 수입이 증가합니다.', 15, 1],
+    ['오프라인 시간', '오프라인 수입 인정 시간이 늘어납니다.', 10, 2],
+    ['구매 할인', '건물 구매 가격이 낮아집니다.', 5, 3],
+    ['만족도 유지', '수리 지연에 따른 만족도 하락이 줄어듭니다.', 10, 2],
+    ['전체 수금 버튼', '모든 건물의 미수금을 한 번에 받습니다.', 1, 3],
+    ['직원 자리', '직원 배치 자리가 한 칸 늘어납니다.', 5 - C.SLOTS, 5],
+    ['빨리 감기', '1단계는 2배속, 2단계는 3배속을 쓸 수 있습니다.', 2, 5]
+  ].map(([name, desc, cap, base], i) => ({ id: 'a' + i, name, desc, max: cap, cost: lv => base * (lv + 1) }));
+  const missionRows = [
+    ['own', 1, 0], ['tap', 5], ['collect', 1], ['total', 2], ['remodel', 2], ['hire', 1],
+    ['own', 1, 1], ['repair', 1], ['ability', 1], ['talk', 1], ['collect', 10], ['total', 10],
+    ['own', 1, 2], ['fame', 15], ['staffLv', 2], ['sell', 1], ['loanRepay', 1], ['tap', 50],
+    ['own', 1, 3], ['remodel', 4], ['own', 1, 4], ['auctionWin', 1], ['own', 1, 5], ['duelWin', 1, 0],
+    ['own', 1, 6], ['hire', 3], ['income', 1e8], ['total', 30], ['ability', 5], ['own', 1, 11],
+    ['duelWin', 1, 1], ['own', 1, 12], ['staffLv', 5], ['repair', 20], ['remodel', 7], ['own', 1, 17],
+    ['duelWin', 1, 2], ['own', 1, 18], ['auctionWin', 5], ['talk', 20], ['total', 100], ['own', 1, 23],
+    ['duelWin', 1, 3], ['own', 1, 24], ['remodel', 10], ['hire', 8], ['own', 1, 29], ['duelWin', 1, 4]
+  ];
+  const labels = { total: '총 보유 채수', remodel: '최고 리모델링 레벨', collect: '수금 횟수',
+    tap: '알바 횟수', repair: '수리 횟수', talk: '상담 횟수', hire: '직원 수', staffLv: '최고 직원 레벨',
+    income: '초당 수입', auctionWin: '경매 낙찰 횟수', fame: '평판', ability: '능력 레벨 합계',
+    sell: '매각 채수', loanRepay: '대출 상환 횟수', stars: '누적 별', earned: '누적 수입' };
+  const missions = missionRows.map(([type, goal, a = 0], i) => ({
+    text: type === 'own' ? `${buildings[a].name} ${goal}채 보유` :
+      type === 'duelWin' ? `${districts[a].name} 대결 승리` : `${labels[type]} ${fmt(goal)} 달성`,
+    type, a, goal, cash: C.MISSION_CASH + floor(i / 6) * 5, gem: C.MISSION_GEM + floor(i / 12)
+  }));
+  const achievements = [
+    ['total', 1], ['total', 10], ['total', 50], ['total', 100], ['total', 300], ['tap', 100],
+    ['tap', 1000], ['collect', 50], ['collect', 500], ['repair', 10], ['repair', 100], ['talk', 30],
+    ['hire', 4], ['hire', 8], ['staffLv', 10], ['remodel', 5], ['remodel', 10], ['auctionWin', 10],
+    ['income', 1e9], ['income', 1e18], ['income', 1e25], ['fame', 1000], ['ability', 30], ['stars', 1]
+  ].map(([type, goal], i) => ({ id: 'h' + i, text: `${labels[type]} ${fmt(goal)} 달성`, type, goal, gem: C.ACH_GEM + floor(i / 6) }));
+  const daily = [1, 2, 2, 3, 3, 5, 10].map((gem, i) => ({ day: i + 1, gem, cash: 60 * (i + 1) }));
+  const titles = ['초보 임대인', '골목 주인', '동네 유지', '상가 부자', '건물주', '부동산 거물', '도시 설계자', '신도시 회장', '우주 투자자', '달의 주인']
+    .map((name, i) => ({ name, fameReq: [0, 5, 15, 40, 80, 150, 300, 600, 1000, 2000][i] }));
+  G.DATA = { districts, buildings, staff, abilities, missions, achievements, daily, titles };
+
+  function fmt(n) {
+    if (!Number.isFinite(n)) return '0';
+    const sign = n < 0 ? '-' : '', units = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간'];
+    let x = floor(min(C.MAX, Math.abs(n))), i = 0, parts = [];
+    while (x >= 10000 && i < units.length - 1) { x /= 10000; i++; }
+    for (let k = 0; k < 2 && i >= 0; k++, i--) {
+      const v = floor(x + 1e-9);
+      if (v) parts.push(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + units[i]);
+      x = (x - v) * 10000;
+    }
+    return sign + (parts.join(' ') || '0');
+  }
+  const mapIds = (list, fn) => Object.fromEntries(list.map(x => [x.id, fn(x)]));
+  const freshBuilding = () => ({ count: 0, lv: 1, elapsed: 0, stack: 0, pending: 0, happy: C.HAPPY, repair: -1, talk: false });
+  const freshAuction = () => ({ phase: 0, b: 0, price: 0, base: 0, timer: 0, leader: -1, limits: [0, 0, 0] });
+  const freshDuel = () => ({ active: false, d: 0, left: 0, me: 0, enemy: 0, rate: 0, boost: 0, stop: 0, cd: [0, 0, 0] });
+  function newState(now) {
+    const bs = buildings.map(freshBuilding); bs[0].count = 1; // 할머니가 물려준 빌라
+    return { version: 1, last: time(now), cash: C.START, gem: 0, fame: 0, debt: 0, earned: 0, monthIncome: 0,
+      days: 0, district: 0, stars: 0, speed: 1, buildings: bs, market: districts.map(() => 100),
+      staff: mapIds(staff, () => ({ lv: 0, trust: 0, assigned: false, ready: false })), abilities: mapIds(abilities, () => 0),
+      won: districts.map(() => false), ach: mapIds(achievements, () => false), missionIndex: 0, missionReady: false,
+      stats: { collect: 0, tap: 0, repair: 0, talk: 0, auctionWin: 0, sell: 0, loanRepay: 0 },
+      lastTap: -1, combo: 0, lastDaily: -1, dailyIndex: 0, marketTimer: 0, auctionTimer: 0,
+      collectTimer: 0, repairTimer: 0, auction: freshAuction(), duel: freshDuel() };
+  }
+  function restore(base, v) {
+    if (typeof base === 'number') return clamp(num(v, base), base < 0 ? -1 : 0, C.MAX);
+    if (typeof base === 'boolean') return typeof v === 'boolean' ? v : base;
+    if (!v || typeof v !== 'object') return base;
+    for (const k of Object.keys(base)) if (Object.prototype.hasOwnProperty.call(v, k)) base[k] = restore(base[k], v[k]);
+    return base;
+  }
+  function load(json, now) {
+    const t = time(now);
+    try {
+      const s = restore(newState(t), typeof json === 'string' ? JSON.parse(json) : json);
+      s.last = min(t, s.last); s.district = min(4, floor(s.district)); s.missionIndex = min(missions.length, floor(s.missionIndex));
+      s.dailyIndex = floor(s.dailyIndex) % 7; s.lastDaily = floor(s.lastDaily); s.gem = floor(s.gem); s.stars = floor(s.stars);
+      abilities.forEach(a => s.abilities[a.id] = min(a.max, floor(s.abilities[a.id])));
+      s.speed = clamp(floor(s.speed), 1, 1 + s.abilities.a7);
+      let slots = C.SLOTS + s.abilities.a6;
+      Object.values(s.staff).forEach(x => {
+        x.lv = min(C.STAFF_MAX, floor(x.lv)); x.trust = min(C.TRUST[2], x.trust);
+        x.assigned = !!(x.lv && x.assigned && slots-- > 0);
+      });
+      s.market = s.market.map(x => clamp(x, C.MARKET_MIN, C.MARKET_MAX));
+      s.buildings.forEach((x, i) => {
+        x.count = min(10000, floor(x.count)); x.lv = clamp(floor(x.lv), 1, C.REMODEL_MAX);
+        x.happy = min(100, x.happy); x.stack = min(C.STACK, floor(x.stack)); x.elapsed %= period(s, i);
+        if (!x.count) s.buildings[i] = freshBuilding();
+        else { if (!x.stack) x.pending = 0; x.repair = x.repair < 0 ? -1 : min(C.REPAIR_TIMEOUT, x.repair); }
+      });
+      const a = s.auction, d = s.duel;
+      if (![1, 2].includes(a.phase) || !valid(a.b) || !a.price || !a.base || !Number.isInteger(a.leader) ||
+          a.leader < -1 || a.leader > 3 || buildings[a.b].d > s.district) s.auction = freshAuction();
+      else a.timer = min(a.timer, a.phase === 1 ? C.AUCTION_OFFER : C.AUCTION_STEP);
+      if (!d.active || !valid(d.d, 5) || !d.left || !d.rate || d.d > s.district) s.duel = freshDuel();
+      else { d.left = min(C.DUEL_TIME, d.left); d.cd = d.cd.map(x => min(C.DUEL_CD, x)); d.boost = min(C.DUEL_BOOST, d.boost); d.stop = min(C.DUEL_STOP, d.stop); }
+      s.marketTimer %= C.MARKET_INTERVAL; s.auctionTimer %= C.AUCTION_INTERVAL;
+      return s;
+    } catch (_) { return newState(t); }
+  }
+  const save = s => JSON.stringify(s);
+  const staffDef = id => staff.find(x => x.id === id);
+  const effect = (s, i) => { const x = s.staff['s' + i]; return x.assigned && x.lv ? C.STAFF_EFFECT[i] * (1 + (x.lv - 1) * C.STAFF_GROW) : 0; };
+  const period = (s, b) => buildings[b].period * (1 - min(0.8, effect(s, 7) * C.PERIOD_CUT / C.STAFF_EFFECT[7]));
+  const fameAdd = (s, n) => s.fame = money(s.fame + n * (n > 0 ? 1 + effect(s, 2) : 1));
+  function earn(s, n) {
+    n = money(n); s.cash = money(s.cash + n); s.earned = money(s.earned + n); s.monthIncome = money(s.monthIncome + n);
+    return n;
+  }
+  const reserved = s => s.auction.phase === 2 && s.auction.leader === 3 ? s.auction.price : 0;
+  const available = s => max(0, s.cash - reserved(s));
+  const owned = (s, b) => valid(b) && s.buildings[b].count > 0;
+  const marketPrice = (s, b) => buildings[b].price * s.market[buildings[b].d] / 100;
+  const series = (s, b, start, n) => marketPrice(s, b) * pow(C.MULT, start) * (pow(C.MULT, n) - 1) / (C.MULT - 1);
+  function buyCost(s, b, n = 1) {
+    if (!valid(b) || !Number.isSafeInteger(n) || n < 1) return Infinity;
+    return Math.ceil(series(s, b, s.buildings[b].count, n) * (1 - min(C.DISCOUNT_CAP, effect(s, 4) + s.abilities.a3 * C.AB_BUY)));
+  }
+  function maxBuy(s, b) {
+    if (!valid(b) || buildings[b].d > s.district) return 0;
+    let lo = 0, hi = 1;
+    while (buyCost(s, b, hi) <= available(s)) hi *= 2;
+    while (hi - lo > 1) { const m = floor((lo + hi) / 2); if (buyCost(s, b, m) <= available(s)) lo = m; else hi = m; }
+    return lo;
+  }
+  function rentOf(s, b) {
+    if (!owned(s, b)) return 0;
+    const x = s.buildings[b], mult = pow(C.MILESTONE_MULT, C.MILESTONES.filter(n => x.count >= n).length);
+    return money(buildings[b].rent * x.count * mult * pow(C.REMODEL_MULT + effect(s, 5), x.lv - 1) *
+      (C.HAPPY_MIN + (C.HAPPY_MAX - C.HAPPY_MIN) * x.happy / 100) * (1 + s.abilities.a0 * C.AB_RENT) * (1 + s.stars * C.STAR_BONUS));
+  }
+  const perSec = s => money(buildings.reduce((v, b) => v + rentOf(s, b.id) / period(s, b.id), 0));
+  const remodelCost = (s, b) => !owned(s, b) || s.buildings[b].lv >= C.REMODEL_MAX ? Infinity :
+    Math.ceil(buildings[b].price * C.REMODEL_COST * pow(C.REMODEL_GROW, s.buildings[b].lv - 1) * (1 - effect(s, 5)));
+  const netWorth = s => money(s.cash + s.buildings.reduce((v, x, i) => v + (x.count ? series(s, i, 0, x.count) * C.SELL : 0), 0) - s.debt);
+  const creditLimit = s => money(netWorth(s) * C.CREDIT + s.fame * C.FAME_CREDIT);
+  const title = s => titles.filter(x => s.fame >= x.fameReq).pop().name;
+  const starsGain = s => floor(Math.cbrt(s.earned / C.STAR_UNIT));
+  function buy(s, b, n = 1) {
+    if (!valid(b) || buildings[b].d > s.district) return fail('미해금 건물');
+    if (n === 'max') n = maxBuy(s, b);
+    const cost = buyCost(s, b, n);
+    if (cost > available(s)) return fail('현금 부족 또는 잘못된 수량');
+    s.cash -= cost; s.buildings[b].count += n; fameAdd(s, n * C.BUY_FAME); return ok({ b, n, cost });
+  }
+  function sell(s, b, n = 1) {
+    if (!owned(s, b) || !Number.isSafeInteger(n) || n < 1 || n > s.buildings[b].count) return fail('보유 수량 부족');
+    const x = s.buildings[b], cash = money(floor(series(s, b, x.count - n, n) * C.SELL));
+    x.count -= n; s.cash = money(s.cash + cash); s.stats.sell += n;
+    if (!x.count) s.buildings[b] = freshBuilding();
+    return ok({ b, n, cash });
+  }
+  function remodel(s, b) {
+    const cost = remodelCost(s, b);
+    if (!Number.isFinite(cost)) return fail('리모델링 불가');
+    if (available(s) < cost) return fail('현금 부족');
+    s.cash -= cost; return ok({ b, cost, lv: ++s.buildings[b].lv });
+  }
+  function collect(s, b) {
+    if (!owned(s, b) || !s.buildings[b].stack) return fail('미수금 없음');
+    const x = s.buildings[b], cash = earn(s, x.pending), stack = x.stack;
+    x.pending = x.stack = 0; s.stats.collect++; return ok({ b, cash, stack });
+  }
+  function collectAll(s) {
+    if (!s.abilities.a5) return fail('능력 미해금');
+    const items = buildings.map(b => collect(s, b.id)).filter(x => x.ok);
+    return items.length ? ok({ items, cash: money(items.reduce((v, x) => v + x.cash, 0)) }) : fail('미수금 없음');
+  }
+  function repair(s, b) {
+    if (!owned(s, b) || s.buildings[b].repair < 0) return fail('수리 요청 없음');
+    const x = s.buildings[b], cost = Math.ceil(rentOf(s, b) * C.REPAIR_COST);
+    if (available(s) < cost) return fail('현금 부족');
+    s.cash -= cost; x.repair = -1; x.happy = min(100, x.happy + C.REPAIR_GAIN);
+    fameAdd(s, C.REPAIR_FAME); s.stats.repair++; return ok({ b, cost, happy: x.happy });
+  }
+  function answerTalk(s, b, result) {
+    if (!owned(s, b) || !s.buildings[b].talk || !result || typeof result !== 'object') return fail('상담 불가');
+    const boost = v => num(v) * (v > 0 ? 1 + effect(s, 6) : 1), x = s.buildings[b];
+    const cash = clamp(boost(result.cash), -available(s), C.MAX), gem = max(-s.gem, Math.trunc(boost(result.gem)));
+    if (cash > 0) earn(s, cash); else s.cash += cash;
+    x.happy = clamp(x.happy + boost(result.happy), 0, 100); fameAdd(s, boost(result.fame));
+    s.gem = money(s.gem + gem); x.talk = false; s.stats.talk++; return ok({ b, cash, gem, happy: x.happy, fame: s.fame });
+  }
+  function tap(s, now) {
+    const t = time(now), crit = rand() < C.CRIT;
+    s.combo = s.lastTap >= 0 && t >= s.lastTap && t - s.lastTap <= C.COMBO_MS ? min(C.COMBO_MAX, s.combo + C.COMBO_STEP) : 1;
+    s.lastTap = t; s.stats.tap++;
+    const cash = earn(s, (perSec(s) * C.TAP_RATE + C.TAP_BASE * (1 + s.stars * C.STAR_BONUS)) *
+      (1 + s.abilities.a1 * C.AB_TAP) * (1 + effect(s, 2)) * s.combo * (crit ? C.CRIT_MULT : 1));
+    return ok({ cash, crit, combo: s.combo });
+  }
+  function loan(s, amt) {
+    if (!positive(amt) || amt > creditLimit(s) - s.debt || amt > C.MAX - s.cash) return fail('대출 한도 초과');
+    s.debt += amt; s.cash += amt; return ok({ amt, debt: s.debt });
+  }
+  function repay(s, amt) {
+    if (!positive(amt) || !s.debt) return fail('상환 불가');
+    amt = min(amt, s.debt); if (amt > available(s)) return fail('현금 부족');
+    s.cash -= amt; s.debt -= amt; s.stats.loanRepay++; return ok({ amt, debt: s.debt });
+  }
+  function startAuction(s) {
+    const a = s.auction; if (a.phase !== 1) return fail('경매 제안 없음');
+    a.phase = 2; a.timer = C.AUCTION_STEP; return ok({ b: a.b, price: a.price });
+  }
+  function bid(s) {
+    const a = s.auction;
+    if (a.phase !== 2 || a.leader === 3) return fail('입찰 불가');
+    const price = a.leader < 0 ? a.price : Math.ceil(a.price * C.AUCTION_RISE);
+    if (price > s.cash) return fail('현금 부족');
+    a.price = price; a.leader = 3; return ok({ price });
+  }
+  function passAuction(s) {
+    if (!s.auction.phase) return fail('경매 없음');
+    s.auction = freshAuction(); return ok({ won: false });
+  }
+  function auctionStep(s, ev) {
+    const a = s.auction, price = a.leader < 0 ? a.price : Math.ceil(a.price * C.AUCTION_RISE);
+    const rivals = [0, 1, 2].filter(i => i !== a.leader && a.limits[i] >= price);
+    if (a.phase === 2 && rivals.length) {
+      a.leader = pick(rivals); a.price = price; a.timer += C.AUCTION_STEP;
+      ev.push({ type: 'auctionTick', b: a.b, price, leader: a.leader }); return;
+    }
+    const won = a.phase === 2 && a.leader === 3 && s.cash >= a.price;
+    let gem = 0, remodel = 0;
+    if (won) {
+      s.cash -= a.price; const x = s.buildings[a.b]; x.count++; s.stats.auctionWin++; fameAdd(s, C.AUCTION_FAME);
+      if (x.lv < C.REMODEL_MAX && rand() < C.AUCTION_REMODEL) { x.lv++; remodel = 1; }
+      else { gem = Math.round(C.AUCTION_GEM * (1 + effect(s, 6))); s.gem = money(s.gem + gem); }
+    }
+    ev.push({ type: 'auctionEnd', b: a.b, price: a.price, won, gem, remodel }); s.auction = freshAuction();
+  }
+  function canDuel(s, d) {
+    if (!valid(d, 5) || d > s.district || s.won[d] || s.duel.active) return fail('대결 불가');
+    if (s.fame < districts[d].fameReq) return fail('평판 부족');
+    if (!buildings.filter(b => b.d === d).every(b => owned(s, b.id))) return fail('구역 건물 6종 필요');
+    return ok();
+  }
+  function startDuel(s, d) {
+    const check = canDuel(s, d); if (!check.ok) return check;
+    const rate = buildings.filter(b => b.d === d).reduce((v, b) => v + b.rent / b.period, 0) * C.DUEL_RATE[d];
+    s.duel = { ...freshDuel(), active: true, d, left: C.DUEL_TIME, rate }; return ok({ d, rate });
+  }
+  function duelTap(s) {
+    const d = s.duel; if (!d.active) return fail('대결 없음');
+    const score = perSec(s) * C.DUEL_TAP * (d.boost > 0 ? 2 : 1); d.me += score; return ok({ score });
+  }
+  function duelSkill(s, i) {
+    const d = s.duel; if (!d.active || !valid(i, 3) || d.cd[i] > 0) return fail('기술 사용 불가');
+    d.cd[i] = C.DUEL_CD;
+    if (i === 0) d.boost = C.DUEL_BOOST;
+    if (i === 1) d.me += perSec(s) * C.DUEL_BURST;
+    if (i === 2) d.stop = C.DUEL_STOP;
+    return ok({ i, cd: d.cd[i] });
+  }
+  function unlocked(s, def) {
+    const { type, v } = def.unlock;
+    return type === 'building' ? owned(s, v) : type === 'fame' ? s.fame >= v : type === 'district' ? s.district >= v : s.gem >= v;
+  }
+  const staffCost = (s, id) => !staffDef(id) || s.staff[id].lv >= C.STAFF_MAX ? Infinity :
+    s.staff[id].lv ? C.STAFF_LEVEL_COST * s.staff[id].lv : staffDef(id).gemCost;
+  const staffTrustStage = (s, id) => staffDef(id) ? C.TRUST.filter(v => s.staff[id].trust >= v).length : 0;
+  function hire(s, id) {
+    const def = staffDef(id);
+    if (!def || s.staff[id].lv || !unlocked(s, def)) return fail('고용 불가');
+    if (s.gem < def.gemCost) return fail('보석 부족');
+    s.gem -= def.gemCost; s.staff[id].lv = 1; return ok({ id, cost: def.gemCost });
+  }
+  function levelStaff(s, id) {
+    const cost = staffCost(s, id);
+    if (!staffDef(id) || !s.staff[id].lv || s.gem < cost) return fail('직원 레벨 상승 불가');
+    s.gem -= cost; return ok({ id, cost, lv: ++s.staff[id].lv });
+  }
+  function gift(s, id) {
+    if (!staffDef(id) || !s.staff[id].lv || s.gem < C.GIFT_COST || staffTrustStage(s, id) === 3) return fail('선물 불가');
+    s.gem -= C.GIFT_COST; s.staff[id].trust = min(C.TRUST[2], s.staff[id].trust + C.GIFT_TRUST);
+    return ok({ id, stage: staffTrustStage(s, id), trust: s.staff[id].trust });
+  }
+  function assign(s, id) {
+    if (!staffDef(id) || !s.staff[id].lv || s.staff[id].assigned) return fail('배치 불가');
+    if (Object.values(s.staff).filter(x => x.assigned).length >= C.SLOTS + s.abilities.a6) return fail('자리 부족');
+    s.staff[id].assigned = true; return ok({ id });
+  }
+  function unassign(s, id) {
+    if (!staffDef(id) || !s.staff[id].assigned) return fail('배치된 직원 없음');
+    s.staff[id].assigned = false; return ok({ id });
+  }
+  function upAbility(s, id) {
+    const a = abilities.find(x => x.id === id); if (!a || s.abilities[id] >= a.max) return fail('능력 강화 불가');
+    const cost = a.cost(s.abilities[id]); if (s.gem < cost) return fail('보석 부족');
+    s.gem -= cost; return ok({ id, cost, lv: ++s.abilities[id] });
+  }
+  function progress(s, m) {
+    switch (m.type) {
+      case 'own': return s.buildings[m.a].count;
+      case 'total': return s.buildings.reduce((v, x) => v + x.count, 0);
+      case 'remodel': return max(0, ...s.buildings.map(x => x.count ? x.lv : 0));
+      case 'hire': return Object.values(s.staff).filter(x => x.lv).length;
+      case 'staffLv': return max(...Object.values(s.staff).map(x => x.lv));
+      case 'income': return perSec(s);
+      case 'duelWin': return +s.won[m.a];
+      case 'ability': return Object.values(s.abilities).reduce((a, b) => a + b, 0);
+      case 'fame': case 'stars': case 'earned': return s[m.type];
+      default: return s.stats[m.type] || 0;
+    }
+  }
+  const rewardCash = (s, seconds) => money(max(C.TAP_BASE, perSec(s)) * seconds);
+  function mission(s) {
+    const i = s.missionIndex, m = missions[i]; if (!m) return null;
+    const now = progress(s, m); return { i, text: m.text, now, goal: m.goal, done: now >= m.goal, cash: rewardCash(s, m.cash), gem: m.gem };
+  }
+  function claimMission(s) {
+    const m = mission(s); if (!m || !m.done) return fail('미션 미완료');
+    earn(s, m.cash); s.gem = money(s.gem + m.gem); s.missionIndex++; s.missionReady = false; return ok(m);
+  }
+  function claimAch(s, id) {
+    const a = achievements.find(x => x.id === id);
+    if (!a || s.ach[id] || progress(s, a) < a.goal) return fail('업적 보상 수령 불가');
+    s.ach[id] = true; s.gem = money(s.gem + a.gem); return ok({ id, gem: a.gem });
+  }
+  function claimDaily(s, now) {
+    const day = floor((time(now) + C.DAILY_OFFSET) / C.DAILY_MS);
+    if (day <= s.lastDaily) return fail('오늘 보상 수령 완료');
+    if (day > s.lastDaily + 1) s.dailyIndex = 0;
+    const r = daily[s.dailyIndex], cash = earn(s, rewardCash(s, r.cash));
+    s.lastDaily = day; s.dailyIndex = (s.dailyIndex + 1) % 7; s.gem = money(s.gem + r.gem); return ok({ ...r, cash });
+  }
+  const offlineQuotes = new WeakMap();
+  function offline(s, now) {
+    const t = time(now), limit = (C.OFFLINE_HOURS + C.OFFLINE_ADD * s.abilities.a2) * 3600;
+    const seconds = clamp((t - s.last) / 1000, 0, limit), rate = min(1, C.OFFLINE_RATE + effect(s, 7));
+    const cash = money(perSec(s) * seconds * rate);
+    offlineQuotes.set(s, { last: s.last, t, seconds, cash }); return ok({ seconds, cash, rate, limit });
+  }
+  function claimOffline(s) {
+    const q = offlineQuotes.get(s);
+    if (!q || q.last !== s.last || !q.seconds) return fail('오프라인 보상 없음');
+    offlineQuotes.delete(s); s.last = q.t; earn(s, q.cash); return ok({ seconds: q.seconds, cash: q.cash });
+  }
+  function redevelop(s) {
+    const gain = starsGain(s);
+    if (s.district < C.REDEV_DISTRICT || !gain || s.duel.active || s.auction.phase === 2) return fail('재개발 불가');
+    const keep = { stars: money(s.stars + gain), staff: s.staff, abilities: s.abilities, ach: s.ach,
+      gem: s.gem, lastDaily: s.lastDaily, dailyIndex: s.dailyIndex, speed: s.speed };
+    offlineQuotes.delete(s); Object.assign(s, newState(s.last), keep); return ok({ gain, stars: s.stars });
+  }
+  function setSpeed(s, n) {
+    if (![1, 2, 3].includes(n) || n > 1 + s.abilities.a7) return fail('배속 사용 불가');
+    s.speed = n; return ok({ speed: n });
+  }
+  function tick(s, dt, now) {
+    const ev = []; let remaining = clamp(num(dt), 0, C.MAX_TICK) * s.speed;
+    s.last = max(s.last, time(now));
+    while (remaining > 1e-9) {
+      const a = s.auction, d = s.duel, monthLeft = (C.MONTH - s.days % C.MONTH) * C.DAY;
+      const h = min(remaining, 1, monthLeft, a.phase && a.timer > 0 ? a.timer : Infinity, d.active ? d.left : Infinity);
+      remaining -= h; s.days += h / C.DAY;
+      const autoC = effect(s, 0), autoR = effect(s, 1);
+      s.collectTimer += h; s.repairTimer += h;
+      const doC = autoC && s.collectTimer >= C.AUTO_COLLECT / autoC, doR = autoR && s.repairTimer >= C.AUTO_REPAIR / autoR;
+      if (doC || !autoC) s.collectTimer = 0;
+      if (doR || !autoR) s.repairTimer = 0;
+      const held = [];
+      s.buildings.forEach((x, b) => {
+        if (!x.count) return;
+        held.push(b); x.elapsed += h; const p = period(s, b);
+        while (x.elapsed + 1e-9 >= p) {
+          x.elapsed = max(0, x.elapsed - p);
+          if (x.stack < C.STACK) {
+            x.stack++; x.pending = money(x.pending + rentOf(s, b));
+            ev.push({ type: 'rentReady', b, stack: x.stack, cash: x.pending });
+          }
+        }
+        if (doC && x.stack) ev.push({ type: 'collected', ...collect(s, b), auto: true });
+        if (x.repair >= 0) {
+          x.repair += h;
+          if (doR) { const r = repair(s, b); if (r.ok) ev.push({ type: 'repair', ...r, auto: true }); }
+          if (x.repair >= C.REPAIR_TIMEOUT) {
+            x.repair = -1; x.happy = max(0, x.happy - C.REPAIR_LOSS * (1 - C.AB_HAPPY * s.abilities.a4));
+            ev.push({ type: 'repairLate', b, happy: x.happy });
+          }
+        }
+      });
+      for (const type of ['repair', 'talk']) {
+        const repairEvent = type === 'repair', interval = repairEvent ? C.REPAIR_INTERVAL : C.TALK_INTERVAL;
+        if (!held.length || rand() >= 1 - Math.exp(-h / interval)) continue;
+        const pool = held.filter(b => repairEvent ? s.buildings[b].repair < 0 : !s.buildings[b].talk);
+        if (pool.length) { const b = pick(pool); s.buildings[b][type] = repairEvent ? 0 : true; ev.push({ type, b }); }
+      }
+      s.marketTimer += h;
+      if (s.marketTimer >= C.MARKET_INTERVAL - 1e-9) {
+        s.marketTimer = max(0, s.marketTimer - C.MARKET_INTERVAL);
+        s.market = s.market.map(v => clamp(v + floor(rand() * (2 * C.MARKET_STEP + 1)) - C.MARKET_STEP, C.MARKET_MIN, C.MARKET_MAX));
+        ev.push({ type: 'market', market: s.market.slice() });
+      }
+      if (a.phase) { a.timer -= h; if (a.timer <= 1e-9) auctionStep(s, ev); }
+      s.auctionTimer += h;
+      if (s.auctionTimer >= C.AUCTION_INTERVAL && !s.auction.phase) {
+        s.auctionTimer = 0; const can = buildings.filter(x => x.d <= s.district && x.price * 0.7 <= max(available(s), C.PRICE)).slice(-5), b = pick(can).id, base = marketPrice(s, b) * pow(C.MULT, s.buildings[b].count);
+        s.auction = { ...freshAuction(), phase: 1, b, base, price: Math.ceil(base * C.AUCTION_START), timer: C.AUCTION_OFFER,
+          limits: [0, 1, 2].map(() => base * (C.RIVAL_MIN + rand() * (C.RIVAL_MAX - C.RIVAL_MIN)) / (1 + effect(s, 6))) };
+        ev.push({ type: 'auctionOffer', b, price: s.auction.price });
+      }
+      if (d.active) {
+        d.me += perSec(s) * (h + min(h, d.boost)); d.enemy += d.rate * max(0, h - d.stop);
+        d.boost = max(0, d.boost - h); d.stop = max(0, d.stop - h); d.cd = d.cd.map(v => max(0, v - h)); d.left -= h;
+        if (d.left <= 1e-9) {
+          const won = d.me > d.enemy; d.active = false; d.left = 0;
+          if (won) { s.won[d.d] = true; s.district = max(s.district, min(4, d.d + 1)); s.gem = money(s.gem + C.DUEL_GEM); fameAdd(s, C.DUEL_FAME); }
+          ev.push({ type: 'duelEnd', d: d.d, won, me: d.me, enemy: d.enemy, gem: won ? C.DUEL_GEM : 0 });
+        }
+      }
+      if (h + 1e-9 >= monthLeft) {
+        s.days = Math.round(s.days / C.MONTH) * C.MONTH;
+        const rate = 1 - effect(s, 3), tax = s.monthIncome * C.TAX * rate, interest = s.debt * C.INTEREST * rate;
+        const paid = min(available(s), tax + interest); s.cash = max(0, s.cash - paid);
+        ev.push({ type: 'month', month: s.days / C.MONTH, income: s.monthIncome, tax, interest, paid }); s.monthIncome = 0;
+      }
+      for (const def of staff) {
+        const id = def.id, x = s.staff[id];
+        if (!x.lv && !x.ready && unlocked(s, def)) { x.ready = true; ev.push({ type: 'staffReady', id, stage: 0 }); }
+        if (x.assigned) {
+          const before = staffTrustStage(s, id); x.trust = min(C.TRUST[2], x.trust + h * C.TRUST_RATE);
+          const stage = staffTrustStage(s, id); if (stage > before) ev.push({ type: 'staffReady', id, stage });
+        }
+      }
+      const m = mission(s);
+      if (m && m.done && !s.missionReady) { s.missionReady = true; ev.push({ type: 'missionDone', ...m }); }
+      if (!m || !m.done) s.missionReady = false;
+    }
+    return ev;
+  }
+  Object.assign(G, { newState, load, save, tick, buy, sell, remodel, collect, collectAll, repair, answerTalk, tap,
+    loan, repay, startAuction, bid, passAuction, startDuel, duelTap, duelSkill, hire, levelStaff, gift, assign, unassign,
+    upAbility, claimMission, claimAch, claimDaily, offline, claimOffline, redevelop, setSpeed, buyCost, maxBuy,
+    rentOf, perSec, remodelCost, staffCost, netWorth, creditLimit, title, mission, canDuel, starsGain, staffTrustStage, fmt });
+  if (typeof module !== 'undefined' && module.exports) module.exports = G;
+  else root.Game = G;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
