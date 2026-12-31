@@ -310,7 +310,8 @@
     next() { if (scene.i < scene.lines.length - 1) { scene.i++; snd.tap(); drawScene(); } else endScene(); }, skip() { endScene(); }, choice(e, d) { endScene(+d.i); }, close() { close(); },
     mute() { muted = !muted; store.set('rentday_mute', muted ? '1' : ''); html.p = null; drawPanel(); }, intro() { play(T.intro, { bg: 'title' }); },
     reset() { confirmBox('정말 처음부터 할까요?', '지금까지 키운 건물과 직원이 모두 사라지고, 되돌릴 수 없어요.', 'doreset'); }, doreset() { wiped = true; store.del(KEY); location.reload(); },
-    start() { snd.win(); close(); if (!s.intro) { s.intro = 1; play(T.intro, { bg: 'title', end: welcome }); } else welcome(); },
+    start() { if (started) return; started = true; t0 = now(); snd.win(); close(); if (!s.intro) { s.intro = 1; play(T.intro, { bg: 'title', end: welcome }); } else welcome(); },
+    tnew() { open('confirm', box('<h2>처음부터 새로 할까요?</h2><p style="text-align:center">지금까지 키운 건물과 직원이 모두 사라지고, 되돌릴 수 없어요.</p><div class="acts"><button class="btn w wide" data-act="totitle">아니요</button><button class="btn r wide" data-act="doreset">네, 새로 할래요</button></div>')); }, totitle() { showTitle(); }, tmute() { acts.mute(); showTitle(); },
     offline() { const r = G.claimOffline(s); close(); if (r.ok) { toast(`${won(r.cash)}을 받았어요`); snd.win(); } }
   };
   function welcome() {
@@ -331,7 +332,7 @@
   let t0 = now(), n = 0, saveAt = 0;
   function loop() {
     const t = now(), dt = (t - t0) / 1000; t0 = t;
-    if (modal === 'title') return;
+    if (!started) return;                                       // 첫 화면에서는 시간이 가지 않음
     if (dt > 60) { offline0 = dt; welcome(); return; }           // 오래 쉬었다 온 경우
     if (modal === 'off') return;
     if (!(modal === 'scene' || modal === 'confirm')) handle(G.tick(s, dt, t)); else s.last = t; // 이야기를 읽는 동안은 멈춤
@@ -339,14 +340,27 @@
     if (modal !== 'duel' && modal !== 'auction' && modal !== 'scene') { if (n % 2 === 0) draw(false); if (n % 5 === 0) drawPanel(); }
     n++; if (t > saveAt) { saveAt = t + 5000; save(); }
   }
-  let gift = false;
+  let gift = false, started = false;
+  /* 첫 화면: 내가 마지막으로 키우던 동네와 건물이 그대로 보임 */
+  function showTitle() {
+    const old = !!s.intro, d = s.district, mine = D.buildings.filter(b => b.d <= d && s.buildings[b.id].count).map(b => b.id).slice(-5);
+    const base = [0, 7, 5, 21, 17].filter(b => !mine.includes(b)), show = (old ? mine.reverse().concat(base) : [0, 7, 5, 21, 17]).slice(0, 5);
+    const spot = [[27, 66, 47, 3], [73, 66, 47, 3], [14, 38, 38, 1], [86, 38, 38, 1], [50, 33, 44, 2]], cash = old ? [G.rentOf(s, show[0]), G.rentOf(s, show[1])] : [5.2e6, 8e8];
+    const logo = [...'월세 받는 날'].map((c, i) => c === ' ' ? '<i class="gap"></i>' : `<i data-c="${c}" style="animation-delay:${i * 0.07}s">${c}</i>`).join('');
+    open('title', `<div class="home" style="background-image:url(assets/map${old ? d : 0}.webp)"><div class="rays"></div>
+      <h1 class="hl" aria-label="월세 받는 날">${logo}<small>${old ? '다시 오셨군요, 사장님!' : '골목 빌라에서 달 기지까지'}</small></h1>
+      <div class="tw"><div class="town">${show.map((b, i) => `<img src="assets/b${b}.webp" alt="" style="left:${spot[i][0]}%;top:${spot[i][1]}%;width:${spot[i][2]}%;z-index:${spot[i][3]};animation-delay:${0.15 + i * 0.1}s">`).join('')}${cash.map((c, i) => c ? `<b class="hb" style="left:${i ? 62 : 16}%;animation-delay:${i * 0.5}s">${ic('coin')}+${G.fmt(c).split(' ')[0]}</b>` : '').join('')}</div></div>
+      <img class="hc l" src="assets/c2.webp" alt=""><img class="hc r" src="assets/c7.webp" alt="">
+      <div class="hp">${old ? `<div class="hs"><span>${ic('map')}${D.districts[d].name}</span><span>${ic('home')}건물 ${G.fmt(s.buildings.reduce((n, x) => n + x.count, 0))}채</span><span>${ic('coin')}${won(s.cash)}</span></div>` : '<p>할머니가 물려주신 작은 빌라 한 채.<br>세상에서 제일 다정한 건물주가 되어 보세요!</p>'}
+        <button class="go1" data-act="start">${old ? '이어서 하기' : '시작하기'}</button>
+        <div class="hr">${old ? '<button data-act="tnew">처음부터 하기</button>' : ''}<button data-act="tmute">소리 ${muted ? '켜기' : '끄기'}</button></div></div></div>`);
+  }
   function boot() {
     const raw = store.get(KEY); muted = store.get('rentday_mute') === '1';
     s = raw ? G.load(raw, now()) : G.newState(now());
     if (raw) { try { const o = JSON.parse(raw); s.seen = o.seen && typeof o.seen === 'object' ? o.seen : {}; s.intro = o.intro ? 1 : 0; s.told = o.told; } catch (_) {} offline0 = (now() - s.last) / 1000; }
     else gift = !!store.get('daegunmulju_tycoon_clean_v11');
-    D0 = s.district; buildMap(); openTab(null); draw(true);
-    open('title', `<div class="talkbox" style="background-image:linear-gradient(#0000 55%,#0008),url(assets/title.webp)"><div class="logo">월세 받는 날<small>골목 빌라에서 달 기지까지</small></div><button class="btn start" data-act="start">${s.intro ? '이어서 하기' : '시작하기'}</button></div>`);
+    D0 = s.district; buildMap(); openTab(null); draw(true); showTitle();
     setInterval(loop, 100); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     let w = wide(); addEventListener('resize', () => { if (wide() !== w) { w = wide(); openTab(null); } });
   }
