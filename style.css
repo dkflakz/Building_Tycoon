@@ -271,3 +271,31 @@ svg.k-coin,svg.k-trophy,svg.k-star{--c:#f7a916}svg.k-flyer{--c:#f0762e}svg.k-clo
 .home.key{grid-template-rows:auto 0 auto}.home.key>.hl{grid-area:1/1;margin:10px 0 0 26px;font-size:min(9cqw,24cqh)}.home.key>.hp{grid-area:3/1;justify-self:start;align-self:start;margin:10px 0 0 26px;width:300px;padding:9px 11px;gap:4px}.home.key .hp p,.home.key .hl small{display:none}.home.key .go1{min-height:50px;font-size:20px}.home.key .hr button{min-height:34px}}
 @media (prefers-reduced-motion:reduce){.coins,.home.key .glow{display:none}}
 .bgd.near{background-position:center,50% 6%!important}
+/* 위쪽을 한 줄로 얇게: 화면을 넓게 쓰기 */
+#top{padding:3px 8px;gap:3px}
+#top .trow{gap:5px;height:28px;min-width:0;overflow:hidden}
+#cash{font-size:17px;line-height:1}
+#sec{font-size:12px;line-height:1}
+#top .pill{padding:2px 7px 2px 3px;font-size:12px;gap:2px;line-height:1.3}
+#top .pill .ic{width:16px;height:16px}
+#top .tb{height:26px;min-width:32px;padding:0 6px;font-size:12px;border-radius:8px}
+.trow.t1 #pdate{display:none}
+.trow.t2 .pill .ic{display:none}
+#dist{gap:4px}
+#dist button{padding:3px 8px 6px;font-size:12px;line-height:1.3;margin-bottom:-3px;border-radius:8px 8px 0 0}
+#mission{top:5px;left:6px;right:6px;padding:4px 8px;border-radius:11px;gap:7px}
+#mission .ic{width:25px;height:25px}
+#mission .t{font-size:13px;line-height:1.2}
+#mission .d{font-size:11px;line-height:1.2}
+#mission>span:not(.go){line-height:1.2}
+#side,#crew{top:52px}
+#news{height:23px;line-height:23px;font-size:11.5px}
+@media (min-width:700px){#top{display:flex;align-items:center;gap:14px;padding:4px 12px}#top .trow{flex:1 1 auto;gap:8px;height:30px}#cash{font-size:19px}#dist{order:-1;flex:0 1 auto;align-self:end}#dist button{margin-bottom:-4px;padding:5px 10px 9px}}
+.how{margin:0;padding:0;list-style:none;counter-reset:h;display:grid;gap:8px}
+.how li{counter-increment:h;font-weight:650;line-height:1.5;color:#43362a;background:#fff;border-radius:12px;padding:9px 11px}
+.how li{display:block;position:relative;padding-left:44px}
+.how li::before{content:counter(h);position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#3a2200;font-weight:900;text-align:center;line-height:24px;font-size:13px}
+#crew.many{gap:3px}#crew.many button{width:36px;height:36px;border-width:2px}
+@container (max-height:360px){#crew{grid-auto-flow:column}}
+@media (max-width:360px){.trow.t2 #sec{font-size:11px}#cash{font-size:15px}#top .trow{gap:3px}#top .pill{padding:2px 5px}#top .tb{min-width:26px;padding:0 4px}}
+

@@ -22,7 +22,7 @@
     STAR_UNIT: 1e12, STAR_BONUS: 0.05, REDEV_DISTRICT: 2,
     OFFLINE_RATE: 0.5, OFFLINE_HOURS: 4, OFFLINE_ADD: 2,
     TRUST: [30, 70, 120], TRUST_RATE: 1 / 60, GIFT_TRUST: 10, GIFT_COST: 2,
-    STAFF_MAX: 10, STAFF_GROW: 0.12, STAFF_LEVEL_COST: 2, SLOTS: 2,
+    STAFF_MAX: 10, STAFF_GROW: 0.12, STAFF_LEVEL_COST: 2, SLOTS: 5,
     STAFF_EFFECT: [1, 1, 0.2, 0.2, 0.05, 0.15, 0.2, 0.2],
     AUTO_COLLECT: 3, AUTO_REPAIR: 3, PERIOD_CUT: 0.1, DISCOUNT_CAP: 0.19,
     AB_RENT: 0.1, AB_TAP: 0.25, AB_BUY: 0.02, AB_HAPPY: 0.1,
@@ -69,7 +69,7 @@
     ['구매 할인', '건물 구매 가격이 낮아집니다.', 5, 3],
     ['만족도 유지', '수리 지연에 따른 만족도 하락이 줄어듭니다.', 10, 2],
     ['전체 수금 버튼', '모든 건물의 미수금을 한 번에 받습니다.', 1, 3],
-    ['직원 자리', '직원 배치 자리가 한 칸 늘어납니다.', 5 - C.SLOTS, 5],
+    ['직원 자리', '직원 배치 자리가 한 칸 늘어납니다.', staff.length - C.SLOTS, 5],
     ['빨리 감기', '1단계는 2배속, 2단계는 3배속을 쓸 수 있습니다.', 2, 5]
   ].map(([name, desc, cap, base], i) => ({ id: 'a' + i, name, desc, max: cap, cost: lv => base * (lv + 1) }));
   const missionRows = [

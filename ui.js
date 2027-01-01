@@ -65,6 +65,34 @@
     repair: '빨간 공구 말풍선이 뜨면 누르세요', talk: '파란 말풍선이 뜨면 누르세요', hire: '직원 메뉴에서 영입', staffLv: '직원 메뉴에서 얼굴을 누르세요', income: '건물을 사고 리모델링하세요', auctionWin: '경매 단추가 반짝일 때 도전',
     duelWin: '황금탑 단추를 누르세요', fame: '수리·상담·구매로 오릅니다', ability: '능력 메뉴에서 보석으로 강화', sell: '건물 메뉴의 팔기 단추', loanRepay: '은행 메뉴에서 빌리고 갚기' }[m.type]);
   const mgo = m => ({ own: 'b', total: 'b', remodel: 'b', sell: 'b', income: 'b', hire: 's', staffLv: 's', ability: 'a', loanRepay: 'f' }[m.type]);
+  /* 목표를 누르면 나오는 자세한 설명 */
+  const mguide = m => {
+    const b = D.buildings[m.a] || {}, d = D.districts[m.type === 'own' ? b.d : m.a] || {};
+    return { own: ['건물을 사면 시간이 지날 때마다 월세가 들어와요.', ['아래 <b>건물</b> 메뉴를 열어요.', `<b>${d.name}</b> 목록에서 <b>${b.name}</b>을 찾아요.`, '돈이 모자라면 월세와 전단지로 더 모은 뒤 <b>사기</b>를 눌러요.']],
+      total: ['모든 동네의 건물 수를 합친 숫자예요.', ['아래 <b>건물</b> 메뉴를 열어요.', '값이 싼 건물을 여러 채 사는 게 가장 빨라요. 오른쪽 위에서 한 번에 10채씩 살 수도 있어요.', '같은 건물이 10채, 25채, 50채, 100채가 되면 월세가 2배가 돼요.']],
+      remodel: ['리모델링을 하면 건물 단계가 올라 월세가 늘어요.', ['아래 <b>건물</b> 메뉴를 열어요.', '가진 건물의 초록색 <b>리모델링</b> 단추를 눌러요.', `한 건물을 <b>${m.goal}단계</b>까지 올리면 돼요. 여러 건물에 나누지 말고 한 곳에 모으세요.`]],
+      collect: ['건물에 모인 월세를 직접 받아 보는 목표예요.', ['건물 위에 <b>동전 말풍선</b>이 뜨기를 기다려요.', '말풍선을 누르면 한 번으로 세어요.', '수금 담당 한서윤과 함께 일하면 저절로 받아 줘요.']],
+      tap: ['전단지를 돌리면 바로 돈을 벌 수 있어요.', ['지도 오른쪽 아래 둥근 <b>전단지</b> 단추를 눌러요.', '누를 때마다 한 번으로 세어요.']],
+      repair: ['고장 난 곳을 고치면 세입자 만족도와 평판이 올라요.', ['건물 옆에 <b>빨간 공구 말풍선</b>이 뜨면 눌러요.', '수리비가 조금 들어요. 오래 두면 만족도가 떨어져요.', '시설 담당 오민재와 함께 일하면 저절로 고쳐 줘요.']],
+      talk: ['세입자의 고민을 들어주면 평판이나 만족도가 바뀌어요.', ['건물 옆에 <b>파란 말풍선</b>이 뜨면 눌러요.', '이야기를 읽고 대답을 하나 골라요. 대답마다 얻는 것이 달라요.']],
+      hire: ['직원은 월세 받기, 수리, 할인 같은 일을 도와줘요.', ['아래 <b>직원</b> 메뉴를 열어요.', '<b>영입 가능</b>이라고 적힌 얼굴을 눌러 영입해요. 보석이 필요한 직원도 있어요.', '아직 못 만난 직원은 얼굴을 누르면 만나는 방법이 나와요.']],
+      staffLv: ['직원 레벨이 오르면 도와주는 힘이 커져요.', ['아래 <b>직원</b> 메뉴에서 얼굴을 눌러요.', '보석으로 <b>레벨 올리기</b>를 눌러요.', `한 사람을 <b>${m.goal}레벨</b>까지 올리면 돼요.`]],
+      income: ['화면 위쪽 초록 글씨가 1초에 버는 돈이에요.', ['새 건물을 사고, 가진 건물을 리모델링해요.', '같은 건물을 10채, 25채 모으면 월세가 2배가 돼요.', '만족도가 낮은 건물은 월세가 적으니 수리를 미루지 마세요.']],
+      auctionWin: ['경매에서는 건물을 싸게 얻을 수 있어요.', ['오른쪽 <b>경매</b> 단추가 반짝일 때 눌러요.', '다른 사람보다 높은 값을 부르고, 시간이 끝날 때까지 1등이면 낙찰이에요.', '돈을 넉넉히 모아 두고 들어가세요.']],
+      duelWin: [`이기면 다음 동네로 갈 수 있어요.`, [`<b>${d.name}</b> 건물 6가지를 모두 한 채 이상 사요.`, `평판을 <b>${d.fameReq}</b>까지 올려요. 지금은 ${G.fmt(s.fame)}이에요.`, '<b>황금탑</b> 단추를 눌러 20초 동안 상대보다 손님을 많이 모아요. 화면을 빠르게 누르고 기술도 쓰세요.']],
+      fame: ['평판이 오르면 새 직원을 만나고 은행에서 더 빌릴 수 있어요.', ['빨간 공구 말풍선을 눌러 수리해요.', '파란 말풍선을 눌러 고민을 들어줘요.', '새 건물을 사도 조금씩 올라요.']],
+      ability: ['능력은 한 번 올리면 계속 효과가 있어요.', ['아래 <b>능력</b> 메뉴를 열어요.', '보석으로 원하는 능력을 올려요. 어떤 능력이든 올린 횟수를 모두 합쳐 세어요.', '처음에는 <b>월세+</b>를 추천해요.']],
+      sell: ['건물은 필요할 때 다시 팔 수 있어요.', ['아래 <b>건물</b> 메뉴를 열어요.', '가진 건물의 <b>팔기</b>를 누르고 한 채만 골라요.', '여러 채 가진 싼 건물을 파는 게 좋아요.']],
+      loanRepay: ['급할 때 은행에서 돈을 빌릴 수 있어요. 대신 이자가 붙어요.', ['아래 <b>은행</b> 메뉴를 열어 돈을 조금 빌려요.', '같은 화면에서 바로 <b>갚기</b>를 눌러요.']] }[m.type];
+  };
+  function missionModal(m) {
+    const M = D.missions[m.i], [why, how] = mguide(M), pc = Math.min(100, m.now / m.goal * 100), go = mgo(M) || M.type === 'duelWin';
+    open('mission', box(`<h2>${mtext(M)}</h2><p style="text-align:center">${why}</p>
+      <div><div class="row" style="justify-content:space-between;font-weight:800"><span>목표 ${m.i + 1} / ${D.missions.length}</span><span>${G.fmt(Math.min(m.now, m.goal))} / ${G.fmt(m.goal)}</span></div><div class="pb"><i style="width:${pc}%"></i></div></div>
+      <ol class="how">${how.map(x => `<li>${x}</li>`).join('')}</ol>
+      <div class="note" style="text-align:center">다 하면 <b>${won(m.cash)}</b>과 ${ic('gem')} <b>${m.gem}개</b>를 받아요</div>
+      <div class="acts"><button class="btn w wide" data-act="close">닫기</button>${go ? '<button class="btn wide" data-act="missiongo">바로 가기</button>' : ''}</div>`));
+  }
   const atext = a => ({ total: `건물 ${a.goal}채 달성`, tap: `전단지 ${G.fmt(a.goal)}번`, collect: `월세 ${a.goal}번 받기`, repair: `수리 ${a.goal}번`, talk: `상담 ${a.goal}번`, hire: `직원 ${a.goal}명`, staffLv: `직원 ${a.goal}레벨`,
     remodel: `리모델링 ${a.goal}단계`, auctionWin: `경매 ${a.goal}번 낙찰`, income: `초당 ${won(a.goal)}`, fame: `평판 ${G.fmt(a.goal)}`, ability: `능력 ${a.goal}번 강화`, stars: '첫 재개발' }[a.type]);
   function aprog(a) { // 업적 진행도
@@ -100,21 +128,23 @@
 
   /* ---------- 위쪽·버튼 ---------- */
   function drawHud() {
-    set($('cash'), won(s.cash)); set($('sec'), `1초에 +${won(G.perSec(s))}`);
-    set($('gem'), G.fmt(s.gem)); set($('fame'), innerWidth < 600 ? G.fmt(s.fame).split(' ')[0] : `${G.title(s)} ${G.fmt(s.fame)}`);
-    set($('date'), `${Math.floor(s.days / 360) + 1}년 ${Math.floor(s.days / 30) % 12 + 1}월 ${Math.floor(s.days % 30) + 1}일`);
-    set($('speed'), `${s.speed}배속`);
+    const big = innerWidth >= 1200, slim = innerWidth < 600;
+    set($('cash'), slim ? won2(s.cash) : won(s.cash)); set($('sec'), `+${(slim ? won2 : won)(G.perSec(s)).split(slim ? ' ' : '\n')[0]}/초`);
+    set($('gem'), G.fmt(s.gem)); set($('fame'), !big ? G.fmt(s.fame).split(' ')[0] : `${G.title(s)} ${G.fmt(s.fame)}`);
+    set($('date'), `${slim ? '' : Math.floor(s.days / 360) + 1 + '년 '}${Math.floor(s.days / 30) % 12 + 1}월 ${Math.floor(s.days % 30) + 1}일`);
+    set($('speed'), `${s.speed}${slim ? '배' : '배속'}`);
+    const tr = $('trow'); tr.classList.remove('t1', 't2'); if (tr.scrollWidth > tr.clientWidth) { tr.classList.add('t1'); if (tr.scrollWidth > tr.clientWidth) tr.classList.add('t2'); }
     const m = G.mission(s);
-    if (m) { const M = D.missions[m.i]; cls($('mission'), 'done', m.done); set($('mt'), mtext(M)); set($('md'), m.done ? `눌러서 ${won(m.cash)}과 보석 ${m.gem}개 받기` : `${mhint(M)} · ${G.fmt(Math.min(m.now, m.goal))}/${G.fmt(m.goal)}`); set($('mg'), m.done ? '받기' : mgo(M) ? '가기' : `${m.i + 1}/${D.missions.length}`); }
+    if (m) { const M = D.missions[m.i]; cls($('mission'), 'done', m.done); set($('mt'), mtext(M)); set($('md'), m.done ? `눌러서 ${won(m.cash)}과 보석 ${m.gem}개 받기` : `${mhint(M)} · ${G.fmt(Math.min(m.now, m.goal))}/${G.fmt(m.goal)}`); set($('mg'), m.done ? '받기' : '자세히'); }
     else { set($('mt'), '모든 목표를 이뤘습니다!'); set($('md'), '이제 재개발로 더 큰 도시를 만들어 보세요'); set($('mg'), '완료'); cls($('mission'), 'done', false); }
     const a = s.auction; cls($('bAuc'), 'hot', a.phase === 1); set($('aucT'), a.phase === 1 ? `${Math.ceil(a.timer)}초` : a.phase === 2 ? '진행 중' : '경매');
     const c = G.canDuel(s, D0); $('bDuel').style.display = s.won[D0] ? 'none' : ''; cls($('bDuel'), 'hot', c.ok && G.perSec(s) > duelRate() * 0.55);
     cls($('all'), 'on', s.abilities.a5 > 0 && !(s.staff.s0.assigned) && s.buildings.some(x => x.stack));
     const crew = D.staff.filter(x => s.staff[x.id].assigned), slots = G.C.SLOTS + s.abilities.a6;
-    setH($('crew'), crew.map(x => `<button class="p-${x.id}" data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${pic(x.id)}.webp" alt=""></button>`).join('') + (crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
-    cls($('ds'), 'on', D.staff.some(x => canHire(x) || newStory(x.id))); cls($('da'), 'on', D.abilities.some(x => s.abilities[x.id] < x.max && x.cost(s.abilities[x.id]) <= s.gem));
+    cls($('crew'), 'many', crew.length > 4); setH($('crew'), crew.map(x => `<button class="p-${x.id}" data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${pic(x.id)}.webp" alt=""></button>`).join('') + (crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
+    cls($('ds'), 'on', D.staff.some(x => canHire(x) || newStory(x.id)));
     cls($('dr'), 'on', dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
-    setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${wide() ? d.name : ['골목', '역 앞', '도심', '바다', '달'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
+    setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${big ? d.name : ['골목', '역 앞', '도심', '바다', '달'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
   }
   const ready = x => { const u = x.unlock; return u.type === 'building' ? s.buildings[u.v].count > 0 : u.type === 'fame' ? s.fame >= u.v : u.type === 'district' ? s.district >= u.v : s.gem >= u.v; };
   const canHire = x => !hired(x.id) && ready(x) && s.gem >= x.gemCost;
@@ -304,7 +334,8 @@
     redev() { confirmBox('재개발할까요?', `지금 건물과 현금은 사라지고, 별 ${G.fmt(G.starsGain(s))}개를 받아요.`, 'doredev'); }, doredev() { const r = G.redevelop(s); close(); if (does(r, r.ok ? `별 ${G.fmt(r.gain)}개를 받았어요!` : '', 'win')) goDist(0); },
     daily() { const r = G.claimDaily(s, now()); does(r, r.ok ? `보석 ${r.gem}개와 ${won(r.cash)}을 받았어요` : '', 'win'); }, ach(e, d) { const r = G.claimAch(s, d.id); does(r, r.ok ? `보석 ${r.gem}개!` : '', 'win'); },
     achall() { let g = 0; D.achievements.forEach(a => { if (!s.ach[a.id] && aprog(a) >= a.goal) { const r = G.claimAch(s, a.id); if (r.ok) g += r.gem; } }); if (g) { toast(`보석 ${G.fmt(g)}개를 받았어요!`); snd.win(); draw(true); } },
-    mission() { const m = G.mission(s); if (!m) return; if (m.done) { const r = G.claimMission(s); does(r, `${won(r.cash)}과 보석 ${r.gem}개를 받았어요`, 'win'); return; } const M = D.missions[m.i], t = mgo(M); if (M.type === 'own' || M.type === 'duelWin') { const d = M.type === 'own' ? D.buildings[M.a].d : M.a; if (d <= s.district && d !== D0) goDist(d); } if (M.type === 'duelWin') return duelStart(); if (t) { if (tab !== t) openTab(t); } else toast(mhint(M)); },
+    mission() { const m = G.mission(s); if (!m) return; if (m.done) { const r = G.claimMission(s); does(r, `${won(r.cash)}과 보석 ${r.gem}개를 받았어요`, 'win'); return; } missionModal(m); },
+    missiongo() { const m = G.mission(s); close(); if (!m) return; const M = D.missions[m.i], t = mgo(M); if (M.type === 'own' || M.type === 'duelWin') { const d = M.type === 'own' ? D.buildings[M.a].d : M.a; if (d <= s.district && d !== D0) goDist(d); } if (M.type === 'duelWin') return duelStart(); if (t) { if (tab !== t) openTab(t); } else toast(mhint(M)); },
     flyer: flyerTap, all() { const r = G.collectAll(s); if (r.ok) { toast(`모두 ${won(r.cash)} 받았어요`); snd.coin(); drawMap(); } },
     speed() { const n = s.speed % (1 + s.abilities.a7) + 1; if (!s.abilities.a7) { toast('능력 메뉴의 빨리 감기를 배우면 빨라져요'); return; } G.setSpeed(s, n); snd.tap(); drawHud(); },
     auction() { if (!s.auction.phase) { toast(`다음 경매까지 ${Math.max(1, Math.ceil((G.C.AUCTION_INTERVAL - s.auctionTimer) / s.speed))}초쯤 남았어요`); return; } open('auction', auctionView()); }, astart() { G.startAuction(s); drawModal(); }, abid() { const r = G.bid(s); if (r.ok) snd.up(); else { toast(r.reason); snd.no(); } holding = false; drawModal(); }, apass() { G.passAuction(s); close(); },
