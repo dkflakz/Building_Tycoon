@@ -187,7 +187,7 @@
   function play(lines, opt = {}) { scene = { lines, i: 0, ...opt }; drawScene(); }
   function drawScene() {
     const c = scene, l = c.lines[c.i], me = l.who === '사장님', f = l.face !== undefined ? l.face : me ? c.lines.slice(0, c.i).map(x => face(x.who)).filter(Boolean).pop() || null : face(l.who), last = c.i === c.lines.length - 1;
-    open('scene', `<div class="talkbox" data-act="${last && c.choices ? '' : 'next'}"><div class="bgd ${(c.bg || '').startsWith('map') ? 'far' : ''}" style="background-image:linear-gradient(#0002,#0006),url(assets/${c.bg || 'title'}.webp)"></div>${c.lines.length > 2 ? '<button class="skip" data-act="skip">건너뛰기</button>' : ''}
+    open('scene', `<div class="talkbox" data-act="${last && c.choices ? '' : 'next'}"><div class="bgd ${(c.bg || '').startsWith('map') || f ? 'far' : 'near'}" style="background-image:linear-gradient(#0002,#0006),url(assets/${c.bg || 'title'}.webp)"></div>${c.lines.length > 2 ? '<button class="skip" data-act="skip">건너뛰기</button>' : ''}
       ${f ? `<img class="who ${me ? 'dim' : ''} ${c.f === f ? '' : 'in'} ${f[0] === 'c' ? '' : 'obj'}" src="assets/${f}.webp" alt="">` : '<span></span>'}<div class="say"><b class="n">${W(l.who)}</b><div class="tx">${W(l.text)}</div>${last && c.choices ? `<div class="acts" style="flex-direction:column;margin-top:12px">${c.choices.map((x, i) => `<button class="btn ${i ? 'w' : ''}" style="padding:9px 11px;font-size:14.5px" data-act="choice" data-i="${i}">${x.t ? `${W(x.t)}<small class="ef">${x.h}</small>` : W(x)}</button>`).join('')}</div>` : '<span class="nx">누르면 다음 ▼</span>'}</div></div>`); c.f = f;
   }
   function endScene(i) { const c = scene; scene = null; if (c.end) c.end(i); if (!scene && modal === 'scene') close(); }
@@ -281,7 +281,7 @@
     const r = T.rivals[e.d], bg = 'duel', f = e.d === 4 ? 'cboss' : 'tower'; e.won ? snd.win() : snd.lose(); save();
     play([{ who: r.name, text: e.won ? r.win : r.lose, face: f }], { bg, end() {
       if (!e.won) { toast('건물을 더 키워서 다시 도전해 보세요'); return; }
-      if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>월세 받는 날, 끝까지 해냈어요!</h2><p style="text-align:center">이제 재개발을 하거나, 이대로 계속 키울 수 있어요.</p><button class="btn" data-act="close">계속하기</button>`)); } }); return; }
+      if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>오늘도 입금 완료, 끝까지 해냈어요!</h2><p style="text-align:center">이제 재개발을 하거나, 이대로 계속 키울 수 있어요.</p><button class="btn" data-act="close">계속하기</button>`)); } }); return; }
       open('open', box(`<h2>${D.districts[e.d + 1].name} 진출!</h2><img class="hero" src="assets/map${e.d + 1}.webp" alt=""><p style="text-align:center">새 건물 6가지를 살 수 있어요. 보석 ${e.gem}개도 받았습니다.</p><button class="btn g" data-act="godist" data-d="${e.d + 1}">바로 가 보기</button>`));
     } });
   }
@@ -345,14 +345,11 @@
   let gift = false, started = false;
   /* 첫 화면: 내가 마지막으로 키우던 동네와 건물이 그대로 보임 */
   function showTitle() {
-    const old = !!s.intro, d = s.district, mine = D.buildings.filter(b => b.d <= d && s.buildings[b.id].count).map(b => b.id).slice(-5);
-    const base = [0, 7, 5, 21, 17].filter(b => !mine.includes(b)), show = (old ? mine.reverse().concat(base) : [0, 7, 5, 21, 17]).slice(0, 5);
-    const spot = [[27, 66, 47, 3], [73, 66, 47, 3], [14, 38, 38, 1], [86, 38, 38, 1], [50, 33, 44, 2]], cash = old ? [G.rentOf(s, show[0]), G.rentOf(s, show[1])] : [5.2e6, 8e8];
-    const logo = [...'월세 받는 날'].map((c, i) => c === ' ' ? '<i class="gap"></i>' : `<i data-c="${c}" style="animation-delay:${i * 0.07}s">${c}</i>`).join('');
-    open('title', `<div class="home" style="background-image:url(assets/map${old ? d : 0}.webp)"><div class="rays"></div>
-      <h1 class="hl" aria-label="월세 받는 날">${logo}<small>${old ? '다시 오셨군요, 사장님!' : '골목 빌라에서 달 기지까지'}</small></h1>
-      <div class="tw"><div class="town">${show.map((b, i) => `<img src="assets/b${b}.webp" alt="" style="left:${spot[i][0]}%;top:${spot[i][1]}%;width:${spot[i][2]}%;z-index:${spot[i][3]};animation-delay:${0.15 + i * 0.1}s">`).join('')}${cash.map((c, i) => c ? `<b class="hb" style="left:${i ? 62 : 16}%;animation-delay:${i * 0.5}s">${ic('coin')}+${G.fmt(c).split(' ')[0]}</b>` : '').join('')}</div></div>
-      <img class="hc l" src="assets/c2.webp" alt=""><img class="hc r" src="assets/c7.webp" alt="">
+    const old = !!s.intro, d = s.district; let k = 0;
+    const logo = ['오늘도', '입금 완료'].map(w => '<span>' + [...w].map(c => c === ' ' ? '<i class="gap"></i>' : `<i data-c="${c}" style="animation-delay:${k++ * 0.07}s">${c}</i>`).join('') + '</span>').join('');
+    open('title', `<div class="home key"><div class="glow"></div><div class="coins">${[...Array(9)].map((_, i) => `<i style="left:${6 + i * 11}%;animation-delay:${-i * 1.7}s;animation-duration:${7 + i % 4 * 1.5}s;font-size:${15 + i % 3 * 7}px">${ic('coin')}</i>`).join('')}</div>
+      <h1 class="hl" aria-label="오늘도 입금 완료">${logo}<small>${old ? '다시 오셨군요, 사장님!' : '골목 빌라에서 달 기지까지'}</small></h1>
+      <div></div>
       <div class="hp">${old ? `<div class="hs"><span>${ic('map')}${D.districts[d].name}</span><span>${ic('home')}건물 ${G.fmt(s.buildings.reduce((n, x) => n + x.count, 0))}채</span><span>${ic('coin')}${won(s.cash)}</span></div>` : '<p>할머니가 물려주신 작은 빌라 한 채.<br>세상에서 제일 다정한 건물주가 되어 보세요!</p>'}
         <button class="go1" data-act="start">${old ? '이어서 하기' : '시작하기'}</button>
         <div class="hr">${old ? '<button data-act="tnew">처음부터 하기</button>' : ''}<button data-act="tmute">소리 ${muted ? '켜기' : '끄기'}</button></div></div></div>`);

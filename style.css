@@ -252,3 +252,22 @@ svg.k-coin,svg.k-trophy,svg.k-star{--c:#f7a916}svg.k-flyer{--c:#f0762e}svg.k-clo
  #field{width:min(82cqw,76cqh);height:81cqh;top:53%}
 }
 @media (max-width:380px){.sb{width:48px;height:48px}#flyer{width:72px;height:72px}}
+/* 새 첫 화면: 대표 그림 한 장 */
+.home.key{background:#1b1740 url(assets/key_v.webp) 50% 30%/cover}
+.home.key::after{background:linear-gradient(#0d0b2e66,#0000 30%,#0000 62%,#0b0820cc)}
+.home.key .glow{position:absolute;left:50%;top:52%;width:120cqmin;height:120cqmin;translate:-50% -50%;background:radial-gradient(circle,#ffd76a38,#0000 62%);animation:breathe 3.6s ease-in-out infinite;pointer-events:none}
+@keyframes breathe{50%{transform:scale(1.18);opacity:.55}}
+.coins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.coins i{position:absolute;bottom:-40px;animation:floatup 8s linear infinite;opacity:0}
+@keyframes floatup{10%{opacity:.95}80%{opacity:.8}to{transform:translateY(-105cqh) rotate(200deg);opacity:0}}
+.key .hl{font-size:min(20cqw,11.5cqh,118px);line-height:1.06}
+.key .hl span{display:block}
+.key .hl i{background:linear-gradient(#fffbe0 18%,#ffd84f 52%,#ff9d1c 88%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.key .hl i[data-c]::before{color:#2a0f52;-webkit-text-stroke:.16em #2a0f52;text-shadow:0 .07em 0 #14052e,0 .13em .16em #000a}
+.key .hl small{background:#2a0f52;color:#ffe9b0;font-size:max(.17em,14px)}
+@media (min-aspect-ratio:1/1){.home.key{background-image:url(assets/key_h.webp);background-position:72% 20%}}
+@container (min-aspect-ratio:1/1){.home.key .glow{left:70%;top:20%}.key .hl{justify-self:start;margin-left:5cqw;margin-top:max(7cqh,14px);font-size:min(11.5cqw,19cqh,150px)}.home.key>.hp{justify-self:start;margin-left:5cqw}}
+@container (max-height:520px) and (min-aspect-ratio:1/1){
+.home.key{grid-template-rows:auto 0 auto}.home.key>.hl{grid-area:1/1;margin:10px 0 0 26px;font-size:min(9cqw,24cqh)}.home.key>.hp{grid-area:3/1;justify-self:start;align-self:start;margin:10px 0 0 26px;width:300px;padding:9px 11px;gap:4px}.home.key .hp p,.home.key .hl small{display:none}.home.key .go1{min-height:50px;font-size:20px}.home.key .hr button{min-height:34px}}
+@media (prefers-reduced-motion:reduce){.coins,.home.key .glow{display:none}}
+.bgd.near{background-position:center,50% 6%!important}
