@@ -35,7 +35,8 @@
     { bpm: 104, ch: [[0, 4, 7, 10], [5, 9, 12, 15], [2, 5, 9, 12], [7, 11, 14, 17]], mel: [12, -1, 10, 7, -1, 9, -1, 7, 5, -1, 7, 9, 10, -1, -1, 7], root: 58 },
     { bpm: 84, ch: [[0, 3, 7, 10], [8, 12, 15, 19], [5, 8, 12, 15], [7, 10, 14, 17]], mel: [12, -1, -1, 10, -1, 7, -1, 8, -1, -1, 7, -1, 3, -1, 5, -1], root: 57 },
     { bpm: 96, ch: [[0, 4, 7, 9], [7, 11, 14, 16], [5, 9, 12, 14], [0, 4, 7, 9]], mel: [9, -1, 7, -1, 4, 7, -1, 9, 12, -1, -1, 9, 7, -1, 4, -1], root: 62 },
-    { bpm: 70, ch: [[0, 7, 11, 16], [9, 16, 19, 24], [4, 11, 14, 19], [5, 12, 16, 21]], mel: [16, -1, -1, -1, 19, -1, -1, 14, -1, -1, 11, -1, -1, 12, -1, -1], root: 57 }];
+    { bpm: 70, ch: [[0, 7, 11, 16], [9, 16, 19, 24], [4, 11, 14, 19], [5, 12, 16, 21]], mel: [16, -1, -1, -1, 19, -1, -1, 14, -1, -1, 11, -1, -1, 12, -1, -1], root: 57 },
+    { bpm: 78, ch: [[0, 3, 7, 14], [5, 8, 12, 19], [8, 12, 15, 19], [10, 14, 17, 21]], mel: [14, -1, 12, -1, -1, 7, -1, 10, -1, -1, 12, -1, 7, -1, -1, -1], root: 60 }];
   function note(m, t, len, vol, type) {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0004, t + len); o.connect(g); g.connect(bgmG); o.start(t); o.stop(t + len + 0.02);
@@ -131,6 +132,38 @@
     return v === undefined ? s.stats[a.type] || 0 : v;
   }
 
+  /* ---------- 주간 도전·순위·꾸미기 ---------- */
+  const wk = () => G.weekInfo(s, now()), weekOn = () => s.missionIndex >= 6 || s.stars > 0 || s.district > 0;
+  const span = x => { const h = Math.floor(x / 3600), m = Math.floor(x / 60) % 60; return h ? `${h}시간 ${m}분` : m ? `${m}분` : `${Math.floor(x)}초`; };
+  const left = ms => { const h = ms / 36e5; return h >= 24 ? `${Math.floor(h / 24)}일 남음` : h >= 1 ? `${Math.floor(h)}시간 남음` : '곧 바뀌어요'; };
+  const wkWhat = { collect: '월세 받기', tap: '전단지 돌리기', repair: '수리하기', talk: '고민 들어주기', buy: '건물 사기', remodel: '리모델링하기', auctionWin: '경매 낙찰받기', event: '동네 사건 겪거나 해결하기', staffUp: '직원 레벨 올리기' };
+  const wkPerk = { rent: '모든 월세 +10%', tap: '전단지 수입 +30%', happy: '고장 나도 덜 속상해함', talk: '고민 상담 보상 +30%', buy: '건물 값 3% 할인', remodel: '리모델링 10% 할인', auction: '경매가 쉬워지고 보석 더 받기', fame: '평판 +20%', offline: '쉬는 동안 수입 더 받기', rent0: '골목 월세 +30%', rent1: '역 앞 월세 +30%', rent2: '도심 월세 +30%', rent3: '바다 월세 +30%' };
+  const wkPerkOf = () => wkPerk[['rent', 'tap', 'happy', 'talk', 'buy', 'remodel', 'auction', 'fame', 'rent0', 'rent1', 'rent2', 'rent3', 'offline'][wk().no % 13]];
+  const wkName = q => q.key[0] === 'c' && q.key.length === 2 ? D.districts[+q.key[1]].name + ' 월세 받기' : wkWhat[q.key];
+  function weekCard(q) {
+    const t = T.weeks[q.no];
+    return `<div class="card wkc" style="grid-template-columns:1fr"><div><h3>${ic('mission')} 이번 주 도전 <small>${left(q.left)}</small></h3><h2>${t[0]}</h2><p>${t[1]}</p>
+      <p><b>${wkName(q)}</b> ${G.fmt(Math.min(q.have, q.goal))} / ${G.fmt(q.goal)}</p><div class="pb"><i style="width:${Math.min(100, q.have / q.goal * 100).toFixed(0)}%"></i></div>
+      <div class="tiers">${[1, 2, 3].map(i => `<span class="${q.all || i <= q.tier ? 'got' : i === q.tier + 1 ? 'now' : ''}">${i}단계${q.all || i <= q.tier ? ' 완료' : ''}</span>`).join('')}</div>
+      <p>이번 주 특별 효과: <b>${wkPerkOf()}</b></p>
+      <button class="btn wide" style="width:100%;margin-top:6px" data-act="wclaim" ${q.can ? '' : 'disabled'}>${q.all ? '이번 주 도전을 모두 끝냈어요' : `${q.tier + 1}단계 보상 ${ic('gem')} ${q.gem} · 훈장 ${q.token}개`}</button></div></div>`;
+  }
+  function rankModal() {
+    const L = G.ranking(s, now());
+    open('rank', box(`<h2>주간 순위</h2><p style="text-align:center">게임 속 사장들과 겨루는 순위예요. ${left(wk().left)}</p><div class="rk">${L.map(x => `<div class="${x.me ? 'me' : ''}"><b>${x.rank}</b><span>${W(x.name)}</span><i>${G.fmt(x.pts)}점</i><em>${ic('gem')}${x.gem}</em></div>`).join('')}</div>
+      <p class="note">월세 받기, 수리, 상담, 리모델링, 경매, 사건 해결로 점수가 쌓여요. 주간 도전 한 단계마다 150점을 더 받아요. 월요일마다 새로 시작하고, 상대는 내 지난주 실력에 맞춰 나와요.</p>
+      ${s.rec.hist.some(x => x) ? `<p style="text-align:center">지난 여섯 주 내 점수</p><div class="hst">${s.rec.hist.map(x => `<span><i style="height:${Math.max(3, x / Math.max(...s.rec.hist, 1) * 46).toFixed(0)}px"></i>${x ? G.fmt(x).split(' ')[0] : '-'}</span>`).join('')}</div>` : ''}<button class="btn w" data-act="close">닫기</button>`));
+  }
+  function skinModal() {
+    open('skins', box(`<h2>동네 꾸미기</h2><p style="text-align:center">내 훈장 <b>${s.token}개</b> · 한 번 사면 계속 쓸 수 있어요</p><div class="sks">${D.skins.map(k => { const has = s.skins[k.id], on = s.skin === k.i; return `<button data-act="skin" data-i="${k.i}" class="${on ? 'on' : ''} ${has || s.token >= k.cost ? '' : 'no'}"><span class="sw"><i class="sk-l ${k.id}"></i></span><b>${k.name}</b><small>${on ? '쓰는 중 (누르면 끄기)' : has ? '쓰기' : `훈장 ${k.cost}개`}</small></button>`; }).join('')}</div><button class="btn w" data-act="close">닫기</button>`));
+  }
+  function weekCheck() {
+    if (modal) return; if (s.won[4] && !(s.seen || {}).mars) return acts.mars(); if (!weekOn()) return; const r = G.weekSync(s, now()); if (s.seenWeek === s.week.w) return;
+    s.seenWeek = s.week.w; save(); const q = wk(), t = T.weeks[q.no];
+    if (r) snd.win();
+    open('newweek', box(`${r ? `<h2>지난주 순위 ${r.rank}등!</h2><p style="text-align:center">${G.fmt(r.pts)}점으로 ${ic('gem')} <b>${r.gem}개</b>를 받았어요</p>` : ''}<h2>이번 주 도전<br>${t[0]}</h2><p style="text-align:center">${t[1]}</p><p class="note" style="text-align:center">${wkName(q)} ${G.fmt(q.goal)}번부터 시작해요<br>이번 주 특별 효과: <b>${wkPerkOf()}</b></p><p style="text-align:center">세 단계를 깨면 보석과 훈장을 받고, 훈장으로 동네를 꾸밀 수 있어요. 도전은 월요일마다 바뀌어요.</p><div class="acts"><button class="btn w wide" data-act="close">시작하기</button><button class="btn wide" data-act="week">자세히</button></div>`));
+  }
+
   /* ---------- 지도 ---------- */
   const POS = [[27, 21], [73, 21], [27, 52], [73, 52], [27, 82], [73, 82]];
   function buildMap() {
@@ -174,8 +207,9 @@
     const crew = D.staff.filter(x => s.staff[x.id].assigned), slots = G.slots(s);
     const more = crew.length > 6 ? crew.length - 5 : 0; cls($('crew'), 'many', crew.length > 4); setH($('crew'), (more ? crew.slice(0, 5) : crew).map(x => `<button class="p-${x.id}" data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${pic(x.id)}.webp" alt=""></button>`).join('') + (more ? `<button class="mr" data-act="tab" data-t="s" aria-label="직원 모두 보기">+${more}</button>` : crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
     cls($('ds'), 'on', D.staff.some(x => canHire(x) || newStory(x.id)));
-    cls($('dr'), 'on', dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
-    setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${big ? d.name : ['골목', '역 앞', '도심', '바다', '달'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
+    { const q = wk(); cls($('bWeek'), 'hot', q.can); $('bWeek').style.display = weekOn() ? '' : 'none'; set($('wkT'), q.can ? '받기' : '도전'); const S = s.skin < 0 ? '' : D.skins[s.skin].id; if ($('skin').className !== S) $('skin').className = S; }
+    cls($('dr'), 'on', wk().can || dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
+    setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${big ? d.name : ['골목', '역 앞', '도심', '바다', '달', '화성'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
   }
   /* 동네 사건 칸과 날씨 */
   function drawEvent() {
@@ -234,7 +268,10 @@
     },
     r() {
       const dr = dailyReady(), k = s.dailyIndex, list = D.achievements.slice().sort((a, b) => rank(a) - rank(b));
-      return `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gift')} 매일 출석 선물</h3><div class="days" style="margin:8px 0">${D.daily.map((d, i) => `<div class="${i < k || (!dr && k === 0 && s.lastDaily > 0) ? 'got' : i === k && dr ? 'now' : ''}">${d.day}일${ic('gem')}${d.gem}</div>`).join('')}</div><button class="btn wide" style="width:100%" data-act="daily" ${dr ? '' : 'disabled'}>${dr ? '오늘 선물 받기' : '내일 또 만나요'}</button></div></div>` +
+      const q = wk(), me = G.ranking(s, now()).find(x => x.me);
+      return (weekOn() ? weekCard(q) + `<div class="card">${ic('trophy', 'ii')}<div class="row"><div style="flex:1"><h3>주간 순위 ${me.rank}등 <small>${G.fmt(me.pts)}점</small></h3><p>지금 등수를 지키면 월요일에 보석 ${me.gem}개</p></div><button class="btn" data-act="rank">보기</button></div></div>
+        <div class="card">${ic('star', 'ii')}<div class="row"><div style="flex:1"><h3>동네 꾸미기 <small>훈장 ${s.token}개</small></h3><p>${s.skin < 0 ? '주간 도전에서 받은 훈장으로 꾸며요' : '지금 꾸밈: ' + D.skins[s.skin].name}</p></div><button class="btn" data-act="skins">보기</button></div></div>
+        <div class="card">${ic('month', 'ii')}<div class="row"><div style="flex:1"><h3>내 기록</h3><p>달까지 가장 빨리: <b>${s.rec.best ? span(s.rec.best) : '아직 없어요'}</b><br>${s.rec.ok && !s.won[4] ? `지금 도전 중: ${span(s.rec.run)}째` : '재개발하면 새 기록에 도전할 수 있어요'}<br>주간 최고 점수: <b>${G.fmt(Math.max(s.rec.top, me.pts))}점</b></p></div></div></div>` : '') + `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gift')} 매일 출석 선물</h3><div class="days" style="margin:8px 0">${D.daily.map((d, i) => `<div class="${i < k || (!dr && k === 0 && s.lastDaily > 0) ? 'got' : i === k && dr ? 'now' : ''}">${d.day}일${ic('gem')}${d.gem}</div>`).join('')}</div><button class="btn wide" style="width:100%" data-act="daily" ${dr ? '' : 'disabled'}>${dr ? '오늘 선물 받기' : '내일 또 만나요'}</button></div></div>` +
         (D.achievements.filter(a => !s.ach[a.id] && aprog(a) >= a.goal).length > 1 ? `<button class="btn g" style="padding:12px;font-size:14px" data-act="achall">받을 수 있는 보상 한꺼번에 받기</button>` : '') + list.map(a => { const v = aprog(a), ok = v >= a.goal, got = s.ach[a.id]; return `<div class="card ${got ? 'off' : ''}">${ic({ total: 'home', tap: 'flyer', collect: 'coin', repair: 'fix', talk: 'talk', hire: 'staff', staffLv: 'staff', remodel: 'crane', auctionWin: 'hammer', income: 'chart', fame: 'star', ability: 'bolt' }[a.type] || 'trophy', 'ii')}<div class="row"><div style="flex:1"><h3>${atext(a)}</h3><p>${got ? '받았어요' : `${G.fmt(Math.min(v, a.goal))} / ${G.fmt(a.goal)}`}</p><div class="pb"><i style="width:${Math.min(100, v / a.goal * 100).toFixed(0)}%"></i></div></div><button class="btn" data-act="ach" data-id="${a.id}" ${ok && !got ? '' : 'disabled'}>${ic('gem')} ${a.gem}</button></div></div>`; }).join('') +
         `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gear')} 설정</h3><div class="acts"><button class="btn w" data-act="mute">소리 ${muted ? '켜기' : '끄기'}</button><button class="btn w" data-act="bgm">음악 ${music ? '끄기' : '켜기'}</button><button class="btn w" data-act="intro">처음 이야기 다시 보기</button><button class="btn w" data-act="reset">처음부터 새로 하기</button></div></div></div>`;
     }
@@ -272,14 +309,14 @@
 
   // 같은 고민이 되풀이되지 않게, 다 보고 나서야 다시 나옴
   function pickTalk(R, d) {
-    const pool = T.talks.map((t, i) => i).filter(i => (i >= R[0] && i < R[0] + R[1]) || (i >= 18 && d < 4));
+    const pool = T.talks.map((t, i) => i).filter(i => (i >= R[0] && i < R[0] + R[1]) || (i >= 18 && i < 24 && d < 4));
     s.told = Array.isArray(s.told) ? s.told : [];
     let left = pool.filter(i => !s.told.includes(i));
     if (!left.length) { s.told = s.told.filter(i => !pool.includes(i)); left = pool; }
     const i = left[Math.floor(Math.random() * left.length)]; s.told.push(i); return T.talks[i];
   }
   function talkModal(b) {
-    const R = [[0, 4], [4, 4], [8, 4], [12, 3], [15, 3]][D.buildings[b].d], t = pickTalk(R, D.buildings[b].d), hint = c => { const p = []; if (c.cash > 0) p.push('돈▲'); if (c.cash < 0) p.push('돈▼'); if (c.happy > 0) p.push('만족▲'); if (c.happy < 0) p.push('만족▼'); if (c.fame > 0) p.push('평판▲'); if (c.fame < 0) p.push('평판▼'); if (c.gem) p.push('보석'); return p.map(q => `<i class="${q.endsWith('▼') ? 'dn2' : ''}">${q.replace('▲', ' +').replace('▼', ' −')}</i>`).join(''); };
+    const R = [[0, 4], [4, 4], [8, 4], [12, 3], [15, 3], [24, 4]][D.buildings[b].d], t = pickTalk(R, D.buildings[b].d), hint = c => { const p = []; if (c.cash > 0) p.push('돈▲'); if (c.cash < 0) p.push('돈▼'); if (c.happy > 0) p.push('만족▲'); if (c.happy < 0) p.push('만족▼'); if (c.fame > 0) p.push('평판▲'); if (c.fame < 0) p.push('평판▼'); if (c.gem) p.push('보석'); return p.map(q => `<i class="${q.endsWith('▼') ? 'dn2' : ''}">${q.replace('▲', ' +').replace('▼', ' −')}</i>`).join(''); };
     later(() => play([{ who: t.who, text: t.text, face: 'b' + b }], { bg: 'map' + D.buildings[b].d, choices: t.choices.map(c => ({ t: c.label, h: hint(c) })), end(i) {
       const c = t.choices[i], r = G.answerTalk(s, b, { cash: c.cash * Math.max(G.perSec(s), 2000), happy: c.happy, fame: c.fame, gem: c.gem });
       if (!r.ok) return; snd.ding();
@@ -317,7 +354,7 @@
     if (s.duel.active) return;
     const rate = duelRate(), gap = G.perSec(s) / rate;
     open('duel0', box(`<div class="row"><img src="assets/${rv(D0)}.webp" alt="" style="width:112px;border-radius:14px"><div><h2 style="text-align:left">${W(r.name)}</h2><p>${W(r.title)}</p></div></div><p style="background:#fff;border-radius:12px;padding:11px 14px">“${W(r.taunt)}”</p>
-      <p><b>20초 동안 월세 벌기 대결!</b> 이기면 ${D0 < 4 ? j(D.districts[D0 + 1].name, '이', '가') + ' 열려요' : '이야기의 마지막이 열려요'}.</p>
+      <p><b>20초 동안 월세 벌기 대결!</b> 이기면 ${D0 < 5 ? j(D.districts[D0 + 1].name, '이', '가') + ' 열려요' : '두 번째 결말이 열려요'}.</p>
       <p>${ic(miss.length ? 'x' : 'check')} 이 구역 건물 6가지 모두 갖기${miss.length ? ` (남은 것: ${miss.map(b => b.name).join(', ')})` : ''}<br>${ic(s.fame >= d.fameReq ? 'check' : 'x')} 평판 ${G.fmt(s.fame)} / ${d.fameReq}<br>${ic('chart')} 1초에 버는 돈<br><span class="cmp"><span>상대 <b>${won(rate)}</b></span><span>나 <b>${won(G.perSec(s))}</b></span></span><b>${gap > 1 ? '충분히 이길 수 있어요!' : gap > 0.55 ? '열심히 두드리면 이길 만해요' : '아직 힘들어요. 건물을 더 키우고 오세요'}</b></p>
       <div class="acts"><button class="btn w wide" data-act="close">나중에</button><button class="btn r wide" data-act="dgo" ${c.ok ? '' : 'disabled'}>대결 시작!</button></div>`));
   }
@@ -362,7 +399,8 @@
     const r = T.rivals[e.d], bg = 'duel', f = rv(e.d); e.won ? snd.win() : snd.lose(); save();
     play([{ who: r.name, text: e.won ? r.win : r.lose, face: f }], { bg, end() {
       if (!e.won) { toast('건물을 더 키워서 다시 도전해 보세요'); return; }
-      if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>오늘도 입금 완료, 끝까지 해냈어요!</h2><p style="text-align:center">이제 재개발을 하거나, 이대로 계속 키울 수 있어요.</p><button class="btn" data-act="close">계속하기</button>`)); } }); return; }
+      if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>오늘도 입금 완료, 달까지 해냈어요!</h2><p style="text-align:center">${s.rec.ok && s.rec.run ? `여기까지 <b>${span(s.rec.run)}</b> 걸렸어요.<br>` : ''}그런데 아직 끝이 아니에요.</p><button class="btn" data-act="mars">창밖을 본다</button>`)); } }); return; }
+      if (e.d === 5) { play(T.ending2, { bg: 'map5', end() { open('end', box(`<img class="hero" src="assets/map5.webp" alt=""><h2>지구, 달, 화성 모두 입금 완료!</h2><p style="text-align:center">이야기는 여기까지지만 할 일은 남아 있어요.<br>매주 바뀌는 도전과 주간 순위, 재개발 기록 깨기에 도전해 보세요.</p><div class="acts"><button class="btn w wide" data-act="close">계속하기</button><button class="btn wide" data-act="week">이번 주 도전 보기</button></div>`)); } }); return; }
       open('open', box(`<h2>${D.districts[e.d + 1].name} 진출!</h2><img class="hero" src="assets/map${e.d + 1}.webp" alt=""><p style="text-align:center">새 건물 6가지를 살 수 있어요. 보석 ${e.gem}개도 받았습니다.</p><button class="btn g" data-act="godist" data-d="${e.d + 1}">바로 가 보기</button>`));
     } });
   }
@@ -372,6 +410,10 @@
   function flyerTap(e) { const r = G.tap(s, now()), a = $('flyer').getBoundingClientRect(); fly(a.left + a.width / 2 - 14 - Math.random() * 34, a.top - 6 - Math.random() * 26, `+${G.fmt(r.cash).split(' ')[0]}${r.crit ? ' 대박!' : ''}`, r.crit); r.crit ? snd.coin() : snd.tap(); }
   const goDist = d => { if (d > s.district) { toast(`${D.districts[d - 1].name} 대결에서 이기면 열려요`); snd.no(); return; } D0 = d; buildMap(); html.p = null; draw(true); };
   const acts = {
+    mars() { (s.seen = s.seen || {}).mars = 1; play(T.marsOpen, { bg: 'map4', end() { open('open', box(`<h2>${D.districts[5].name} 진출!</h2><img class="hero" src="assets/map5.webp" alt=""><p style="text-align:center">새 건물 6가지를 살 수 있어요.</p><button class="btn g" data-act="godist" data-d="5">바로 가 보기</button>`)); } }); },
+    week() { close(); if (tab !== 'r') openTab('r'); else $('pbody').scrollTop = 0; }, rank() { rankModal(); }, skins() { skinModal(); },
+    wclaim() { const r = G.claimWeek(s, now()); does(r, r.ok ? `보석 ${r.gem}개와 훈장 ${r.token}개를 받았어요!` : '', 'win'); html.p = null; drawPanel(); },
+    skin(e, d) { const i = +d.i, k = D.skins[i]; if (s.skins[k.id]) { G.setSkin(s, s.skin === i ? -1 : i); snd.tap(); } else if (!does(G.buySkin(s, i), `${k.name}, 꾸몄어요!`, 'win')) return; drawHud(); skinModal(); },
     lot(e, d) { const b = +d.b, x = s.buildings[b]; if (x.stack) return collect(b); if (!x.count) { does(G.buy(s, b, 1), `${D.buildings[b].name}의 주인이 됐어요!`, 'buy'); drawMap(); return; } if (tab !== 'b') openTab('b'); },
     rent(e, d) { collect(+d.b); }, fix(e, d) { const b = +d.b, r = G.repair(s, b); if (r.ok) { flyLot(b, '고쳤어요! 평판▲', true); snd.up(); drawMap(); } else { toast(r.reason); snd.no(); } }, talk(e, d) { if (!modal) talkModal(+d.b); },
     dist(e, d) { goDist(+d.d); }, godist(e, d) { close(); goDist(+d.d); openTab(wide() ? 'b' : null); },
@@ -427,6 +469,7 @@
     if (!(modal === 'scene' || modal === 'confirm')) handle(G.tick(s, dt, t)); else s.last = t; // 이야기를 읽는 동안은 멈춤
     drawModal();
     if (modal !== 'duel' && modal !== 'auction' && modal !== 'scene') { if (n % 2 === 0) draw(false); if (n % 5 === 0) drawPanel(); }
+    if (n % 10 === 0) weekCheck();
     n++; if (t > saveAt) { saveAt = t + 5000; save(); }
   }
   let gift = false, started = false;
@@ -435,7 +478,7 @@
     const old = !!s.intro, d = s.district; let k = 0;
     const logo = ['오늘도', '입금 완료'].map(w => '<span>' + [...w].map(c => c === ' ' ? '<i class="gap"></i>' : `<i data-c="${c}" style="animation-delay:${k++ * 0.07}s">${c}</i>`).join('') + '</span>').join('');
     open('title', `<div class="home key"><div class="glow"></div><div class="coins">${[...Array(9)].map((_, i) => `<i style="left:${6 + i * 11}%;animation-delay:${-i * 1.7}s;animation-duration:${7 + i % 4 * 1.5}s;font-size:${15 + i % 3 * 7}px">${ic('coin')}</i>`).join('')}</div>
-      <h1 class="hl" aria-label="오늘도 입금 완료">${logo}<small>${old ? '다시 오셨군요, 사장님!' : '골목 빌라에서 달 기지까지'}</small></h1>
+      <h1 class="hl" aria-label="오늘도 입금 완료">${logo}<small>${old ? '다시 오셨군요, 사장님!' : '골목 빌라에서 화성까지'}</small></h1>
       <div></div>
       <div class="hp">${old ? `<div class="hs"><span>${ic('map')}${D.districts[d].name}</span><span>${ic('home')}건물 ${G.fmt(s.buildings.reduce((n, x) => n + x.count, 0))}채</span><span>${ic('coin')}${won(s.cash)}</span></div>` : '<p>할머니가 물려주신 작은 빌라 한 채.<br>세상에서 제일 다정한 건물주가 되어 보세요!</p>'}
         <button class="go1" data-act="start">${old ? '이어서 하기' : '시작하기'}</button>
