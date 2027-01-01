@@ -140,8 +140,8 @@
     const a = s.auction; cls($('bAuc'), 'hot', a.phase === 1); set($('aucT'), a.phase === 1 ? `${Math.ceil(a.timer)}초` : a.phase === 2 ? '진행 중' : '경매');
     const c = G.canDuel(s, D0); $('bDuel').style.display = s.won[D0] ? 'none' : ''; cls($('bDuel'), 'hot', c.ok && G.perSec(s) > duelRate() * 0.55);
     cls($('all'), 'on', s.abilities.a5 > 0 && !(s.staff.s0.assigned) && s.buildings.some(x => x.stack));
-    const crew = D.staff.filter(x => s.staff[x.id].assigned), slots = G.C.SLOTS + s.abilities.a6;
-    cls($('crew'), 'many', crew.length > 4); setH($('crew'), crew.map(x => `<button class="p-${x.id}" data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${pic(x.id)}.webp" alt=""></button>`).join('') + (crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
+    const crew = D.staff.filter(x => s.staff[x.id].assigned), slots = G.slots(s);
+    const more = crew.length > 6 ? crew.length - 5 : 0; cls($('crew'), 'many', crew.length > 4); setH($('crew'), (more ? crew.slice(0, 5) : crew).map(x => `<button class="p-${x.id}" data-act="crew" data-id="${x.id}" aria-label="${x.name}"><img src="assets/${pic(x.id)}.webp" alt=""></button>`).join('') + (more ? `<button class="mr" data-act="tab" data-t="s" aria-label="직원 모두 보기">+${more}</button>` : crew.length < slots && D.staff.some(x => hired(x.id) && !s.staff[x.id].assigned) ? '<button data-act="tab" data-t="s" aria-label="직원 배치">+</button>' : ''));
     cls($('ds'), 'on', D.staff.some(x => canHire(x) || newStory(x.id)));
     cls($('dr'), 'on', dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
     setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${big ? d.name : ['골목', '역 앞', '도심', '바다', '달'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
@@ -167,9 +167,12 @@
       }).join('');
     },
     s() {
-      const slots = G.C.SLOTS + s.abilities.a6, n = D.staff.filter(x => s.staff[x.id].assigned).length;
-      return `<div class="note">함께 일하는 자리 ${n}/${slots} · 얼굴을 누르면 자세히 볼 수 있어요</div><div class="people">${D.staff.map(x => { const p = s.staff[x.id], h = p.lv > 0;
-        return `<button class="pp ${h ? '' : ready(x) ? 'new' : 'lock'} ${p.assigned ? 'on' : ''}" data-act="crew" data-id="${x.id}">${p.assigned ? '<i>근무 중</i>' : ''}<span class="dot ${canHire(x) || newStory(x.id) ? 'on' : ''}">!</span><span class="por p-${x.id}"><img src="assets/${pic(x.id)}.webp" alt=""></span>${h || ready(x) ? x.name : '???'}<small>${h ? x.role + ' Lv.' + p.lv : ready(x) ? (s.gem >= x.gemCost ? '영입 가능' : `보석 ${x.gemCost}개 필요`) : '아직 못 만남'}</small></button>`; }).join('')}</div>`;
+      const slots = G.slots(s), n = D.staff.filter(x => s.staff[x.id].assigned).length, got = D.staff.filter(x => hired(x.id)).length, free = Math.min(slots, got) - n;
+      const card = x => { const p = s.staff[x.id], h = p.lv > 0;
+        return `<button class="pp ${h ? '' : ready(x) ? 'new' : 'lock'} ${p.assigned ? 'on' : ''}" data-act="crew" data-id="${x.id}">${p.assigned ? '<i>근무 중</i>' : ''}<span class="dot ${canHire(x) || newStory(x.id) ? 'on' : ''}">!</span><span class="por p-${x.id}"><img src="assets/${pic(x.id)}.webp" alt=""></span>${h || ready(x) ? x.name : '???'}<small>${h ? x.role + ' Lv.' + p.lv : ready(x) ? (s.gem >= x.gemCost ? '영입 가능' : `보석 ${x.gemCost}개 필요`) : '아직 못 만남'}</small></button>`; };
+      const GR = [['처음 동료', 0, 8], ['햇살 골목', 8, 12], ['역 앞 상가', 12, 16], ['도심 업무지구', 16, 20], ['바다 신도시', 20, 24], ['달 기지', 24, 28]];
+      return `<div class="note">함께 일하는 자리 <b>${n}/${slots}</b> · 만난 직원 ${got}/${D.staff.length}<br>자리는 능력 메뉴의 직원 자리에서 늘릴 수 있어요</div>${free > 0 ? `<button class="btn g" style="padding:11px;font-size:14px" data-act="fillstaff">쉬는 직원 ${free}명 모두 일하기</button>` : ''}` +
+        GR.map(([t, p, q]) => `<h3 class="sg">${t} <small>${D.staff.slice(p, q).filter(x => hired(x.id)).length}/${q - p}</small></h3><div class="people">${D.staff.slice(p, q).map(card).join('')}</div>`).join('');
     },
     a() {
       const I = ['coin', 'flyer', 'clock', 'tag', 'heart', 'bag', 'staff', 'ff'];
@@ -328,6 +331,7 @@
     buy(e, d) { const first = !s.buildings[+d.b].count; does(G.buy(s, +d.b, +d.n), first ? `${D.buildings[+d.b].name}의 주인이 됐어요!` : '', 'buy'); }, remodel(e, d) { const b = +d.b; if (does(G.remodel(s, b), `${j(D.buildings[b].name, '이', '가')} 더 멋져졌어요`)) flyLot(b, '리모델링!', true); },
     sell(e, d) { sellModal(+d.b); }, dosell(e, d) { const r = G.sell(s, +d.b, +d.n); close(); does(r, r.ok ? `${won(r.cash)}에 팔았어요` : '', 'coin'); },
     crew(e, d) { staffModal(d.id); }, hire(e, d) { if (does(G.hire(s, d.id), '', 'win')) { G.assign(s, d.id); const x = D.staff.find(q => q.id === d.id); close(); play([{ who: x.name, text: T.staff[d.id].hello[0] }, { who: x.name, text: `앞으로 잘 부탁드려요. ${x.desc}` }], { bg: 'map' + D0 }); } },
+    fillstaff() { let k = 0; D.staff.filter(x => hired(x.id) && !s.staff[x.id].assigned).forEach(x => { if (G.assign(s, x.id).ok) k++; }); if (k) { toast(`${k}명이 함께 일하기 시작했어요`); snd.up(); } draw(true); },
     assign(e, d) { does(s.staff[d.id].assigned ? G.unassign(s, d.id) : G.assign(s, d.id)); staffModal(d.id); }, slv(e, d) { does(G.levelStaff(s, d.id)); staffModal(d.id); }, gift(e, d) { does(G.gift(s, d.id), '고마워해요! 신뢰도가 올랐어요'); staffModal(d.id); },
     story(e, d) { const i = +d.i, q = T.staff[d.id].stories[i]; s.seen = s.seen || {}; s.seen[d.id] = Math.max(seen(d.id), i + 1); play(q.lines, { bg: 'map' + Math.min(4, D.staff.findIndex(x => x.id === d.id) % 5) }); },
     ab(e, d) { does(G.upAbility(s, d.id), '능력이 좋아졌어요'); }, loan(e, d) { const left = Math.floor((G.creditLimit(s) - s.debt) * +d.f * 0.999); does(G.loan(s, left), `${won(left)}을 빌렸어요`, 'coin'); }, repay() { does(G.repay(s, Math.min(s.debt, s.cash)), '빌린 돈을 갚았어요', 'coin'); },
