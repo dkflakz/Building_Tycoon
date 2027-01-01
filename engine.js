@@ -16,18 +16,18 @@
     SELL: 0.8, CREDIT: 0.4, FAME_CREDIT: 100000, INTEREST: 0.02, TAX: 0.04,
     AUCTION_INTERVAL: 150, AUCTION_OFFER: 30, AUCTION_STEP: 1.2,
     AUCTION_START: 0.4, AUCTION_RISE: 1.06, RIVAL_MIN: 0.5, RIVAL_MAX: 1.02,
-    AUCTION_GEM: 3, AUCTION_REMODEL: 0.5, AUCTION_FAME: 3,
+    AUCTION_GEM: 5, AUCTION_REMODEL: 0.5, AUCTION_FAME: 3,
     DUEL_TIME: 20, DUEL_CD: 8, DUEL_BOOST: 4, DUEL_BURST: 5, DUEL_STOP: 3,
-    DUEL_TAP: 0.12, DUEL_GEM: 10, DUEL_FAME: 10, DUEL_RATE: [6, 26, 45, 70, 110],
-    STAR_UNIT: 1e12, STAR_BONUS: 0.05, REDEV_DISTRICT: 2,
+    DUEL_TAP: 0.12, DUEL_GEM: 25, DUEL_FAME: 10, DUEL_RATE: [6, 26, 45, 70, 110],
+    STAR_UNIT: 1e12, STAR_BONUS: 0.05, STAR_RATE: 1.75, EVENT_INTERVAL: 170, YEAR_GEM: 5, REDEV_DISTRICT: 2,
     OFFLINE_RATE: 0.5, OFFLINE_HOURS: 4, OFFLINE_ADD: 2,
     TRUST: [30, 70, 120], TRUST_RATE: 1 / 60, GIFT_TRUST: 10, GIFT_COST: 2,
-    STAFF_MAX: 10, STAFF_GROW: 0.12, STAFF_LEVEL_COST: 2, SLOTS: 8, SLOT_ADD: 2,
+    STAFF_MAX: 10, STAFF_GROW: 0.12, STAFF_LEVEL_COST: 1, SLOTS: 8, SLOT_ADD: 2,
     STAFF_EFFECT: [1, 1, 0.2, 0.2, 0.05, 0.15, 0.2, 0.2],
     AUTO_COLLECT: 3, AUTO_REPAIR: 3, PERIOD_CUT: 0.1, DISCOUNT_CAP: 0.19,
     AB_RENT: 0.1, AB_TAP: 0.25, AB_BUY: 0.02, AB_HAPPY: 0.1,
     DAILY_MS: 86400000, DAILY_OFFSET: 9 * 3600000, MAX_TICK: 86400,
-    MISSION_CASH: 30, MISSION_GEM: 2, ACH_GEM: 3
+    MISSION_CASH: 30, MISSION_GEM: 4, ACH_GEM: 6
   };
   const G = { rng: Math.random, C };
   const min = Math.min, max = Math.max, floor = Math.floor, pow = Math.pow;
@@ -50,8 +50,8 @@
     '해변 펜션', '요트 클럽', '수족관', '대관람차', '리조트 호텔', '등대 전망 타워',
     '달 온실', '우주 정거장 여관', '로봇 공장', '월면 돔 쇼핑몰', '지구 전망 호텔', '달의 궁전'
   ].map((name, id) => {
-    const raw = C.PRICE * pow(C.GROW, id), unit = pow(10, floor(Math.log10(raw)) - 1), price = Math.round(raw / unit) * unit, period = C.PERIOD[id % 6];
-    return { id, d: floor(id / 6), name, price, rent: Math.round(price / (C.PAY0 * pow(C.PAYG, id)) * period), period };
+    const raw = C.PRICE * pow(C.GROW, id), unit = pow(10, floor(Math.log10(raw)) - 1), list = Math.round(raw / unit) * unit, price = id > 27 ? list * (id > 28 ? 0.2 : 0.5) : list, period = C.PERIOD[id % 6];
+    return { id, d: floor(id / 6), name, price, rent: Math.round(list / (C.PAY0 * pow(C.PAYG, id)) * period), period };
   });
   const staff = [
     ['한서윤', '수금 담당', '미수금을 자동으로 수금합니다.', 'building', 1, 0],
@@ -83,6 +83,23 @@
     ['문도진', '연구 담당', '모든 월세가 6% 늘어납니다.', 'building', 28, 15, 'rent', 0.06],
     ['금나래', '투자 담당', '경매 상대가 약해지고 보석을 더 받습니다.', 'building', 29, 18, 'auction', 0.2]
   ].map(([name, role, desc, type, v, gemCost, kind, amt], i) => ({ id: 's' + i, name, role, desc, unlock: { type, v }, gemCost, kind, amt }));
+  // 같이 일하면 힘이 나는 짝꿍: [누구, 누구, 도움, 크기, 설명]
+  const pairs = [
+    [8, 19, 'rent', .08, '모든 월세 +8%'], [7, 24, 'offline', .10, '자리 비운 동안 수입 +10%'], [9, 14, 'tap', .25, '전단지 수입 +25%'],
+    [10, 26, 'rent4', .15, '달 기지 월세 +15%'], [11, 17, 'fame', .20, '평판 +20%'], [13, 21, 'rent1', .15, '역 앞 상가 월세 +15%'],
+    [22, 25, 'period', .03, '월세 간격 -3%'], [0, 3, 'tax', .15, '세금과 이자 -15%'], [1, 5, 'remodel', .08, '리모델링 비용 -8%'],
+    [4, 27, 'buy', .03, '건물 값 -3%'], [2, 23, 'rent0', .15, '햇살 골목 월세 +15%'], [18, 15, 'auction', .15, '경매 상대 약화, 보석 더 받기'],
+    [6, 16, 'rent2', .15, '도심 업무지구 월세 +15%'], [12, 20, 'rent3', .15, '바다 신도시 월세 +15%']
+  ].map(([a, b, kind, amt, desc], i) => ({ id: 'p' + i, a: 's' + a, b: 's' + b, kind, amt, desc }));
+  // 동네 사건: act 는 눌러서 해결하는 횟수
+  const events = [
+    ['rain', '비 오는 날', 60, 0, '월세 +20%, 전단지 -30%', { rent: .2, tap: -.3 }], ['festival', '골목 축제', 60, 0, '전단지 수입 2배', { tap: 1 }],
+    ['blackout', '정전', 45, 6, '월세 절반! 두꺼비집을 누르세요', { rent: -.5 }], ['tv', '방송 촬영', 60, 0, '평판 3배', { fame: 2 }],
+    ['moving', '이사철', 60, 0, '건물 값 -12%', { buy: .12 }], ['market', '벼룩시장', 60, 0, '모든 월세 +30%', { rent: .3 }],
+    ['cats', '고양이 대소동', 60, 0, '전단지 대박이 자주 터져요', { crit: .25 }], ['snow', '첫눈', 60, 0, '월세가 더 빨리 들어와요', { period: .15 }],
+    ['tourist', '관광버스 도착', 60, 0, '모든 월세 +50%', { rent: .5 }], ['sale', '자재 할인', 60, 0, '리모델링 비용 -30%', { remodel: .3 }],
+    ['pipe', '수도관 파열', 40, 6, '빨리 눌러서 잠그세요', { rent: -.2 }], ['meteor', '별똥별 밤', 30, 6, '별똥별을 눌러 보석 받기', {}]
+  ].map(([id, name, time, act, desc, fx], i) => ({ i, id, name, time, act, desc, fx }));
   const perks = staff.map((x, i) => [x, i]).filter(([x]) => x.kind);
   const abilities = [
     ['월세+', '모든 월세가 증가합니다.', 20, 2], ['알바+', '알바 수입이 증가합니다.', 15, 1],
@@ -122,7 +139,7 @@
   const daily = [1, 2, 2, 3, 3, 5, 10].map((gem, i) => ({ day: i + 1, gem, cash: 60 * (i + 1) }));
   const titles = ['초보 임대인', '골목 주인', '동네 유지', '상가 부자', '건물주', '부동산 거물', '도시 설계자', '신도시 회장', '우주 투자자', '달의 주인']
     .map((name, i) => ({ name, fameReq: [0, 5, 15, 40, 80, 150, 300, 600, 1000, 2000][i] }));
-  G.DATA = { districts, buildings, staff, abilities, missions, achievements, daily, titles };
+  G.DATA = { districts, buildings, staff, abilities, missions, achievements, daily, titles, pairs, events };
 
   function fmt(n) {
     if (!Number.isFinite(n)) return '0';
@@ -140,13 +157,14 @@
   const freshBuilding = () => ({ count: 0, lv: 1, elapsed: 0, stack: 0, pending: 0, happy: C.HAPPY, repair: -1, talk: false });
   const freshAuction = () => ({ phase: 0, b: 0, price: 0, base: 0, timer: 0, leader: -1, limits: [0, 0, 0] });
   const freshDuel = () => ({ active: false, d: 0, left: 0, me: 0, enemy: 0, rate: 0, boost: 0, stop: 0, cd: [0, 0, 0] });
+  const freshEvent = () => ({ k: -1, left: 0, act: 0, fixed: false });
   function newState(now) {
     const bs = buildings.map(freshBuilding); bs[0].count = 1; // 할머니가 물려준 빌라
-    return { version: 1, last: time(now), cash: C.START, gem: 0, fame: 0, debt: 0, earned: 0, monthIncome: 0,
+    return { version: 2, event: freshEvent(), eventTimer: 0, lastEvent: -1, quest: { n: -1, base: 0 }, last: time(now), cash: C.START, gem: 0, fame: 0, debt: 0, earned: 0, monthIncome: 0,
       days: 0, district: 0, stars: 0, speed: 1, buildings: bs, market: districts.map(() => 100),
       staff: mapIds(staff, () => ({ lv: 0, trust: 0, assigned: false, ready: false })), abilities: mapIds(abilities, () => 0),
       won: districts.map(() => false), ach: mapIds(achievements, () => false), missionIndex: 0, missionReady: false,
-      stats: { collect: 0, tap: 0, repair: 0, talk: 0, auctionWin: 0, sell: 0, loanRepay: 0 },
+      stats: { collect: 0, tap: 0, repair: 0, talk: 0, auctionWin: 0, sell: 0, loanRepay: 0, event: 0 },
       lastTap: -1, combo: 0, lastDaily: -1, dailyIndex: 0, marketTimer: 0, auctionTimer: 0,
       collectTimer: 0, repairTimer: 0, auction: freshAuction(), duel: freshDuel() };
   }
@@ -161,7 +179,9 @@
     const t = time(now);
     try {
       const s = restore(newState(t), typeof json === 'string' ? JSON.parse(json) : json);
-      s.last = min(t, s.last); s.district = min(4, floor(s.district)); s.missionIndex = min(missions.length, floor(s.missionIndex));
+      s.last = min(t, s.last); s.district = min(4, floor(s.district)); s.missionIndex = min(1e6, floor(s.missionIndex));
+      if (s.version < 2) { s.stars = s.stars > 30 ? max(30, floor(Math.log10(s.stars) * 5.25)) : s.stars; s.version = 2; } // 예전 별은 새 기준으로
+      if (!events[s.event.k] || !(s.event.left > 0)) s.event = freshEvent();
       s.dailyIndex = floor(s.dailyIndex) % 7; s.lastDaily = floor(s.lastDaily); s.gem = floor(s.gem); s.stars = floor(s.stars);
       abilities.forEach(a => s.abilities[a.id] = min(a.max, floor(s.abilities[a.id])));
       s.speed = clamp(floor(s.speed), 1, 1 + s.abilities.a7);
@@ -192,7 +212,9 @@
   const staffDef = id => staff.find(x => x.id === id);
   const effect = (s, i) => { const x = s.staff['s' + i]; return x.assigned && x.lv ? C.STAFF_EFFECT[i] * (1 + (x.lv - 1) * C.STAFF_GROW) : 0; };
   // 새 직원들의 도움: 같은 종류끼리 더한다
-  const perk = (s, kind) => perks.reduce((v, [d]) => { const x = s.staff[d.id]; return d.kind === kind && x.assigned && x.lv ? v + d.amt * (1 + (x.lv - 1) * C.STAFF_GROW) : v; }, 0);
+  const paired = (s, p) => s.staff[p.a].assigned && s.staff[p.b].assigned;
+  const perk = (s, kind) => perks.reduce((v, [d]) => { const x = s.staff[d.id]; return d.kind === kind && x.assigned && x.lv ? v + d.amt * (1 + (x.lv - 1) * C.STAFF_GROW) : v; }, 0) +
+    pairs.reduce((v, p) => p.kind === kind && paired(s, p) ? v + p.amt : v, 0) + (s.event && s.event.k >= 0 && !s.event.fixed ? events[s.event.k].fx[kind] || 0 : 0);
   const period = (s, b) => buildings[b].period * (1 - min(0.8, effect(s, 7) * C.PERIOD_CUT / C.STAFF_EFFECT[7] + perk(s, 'period')));
   const fameAdd = (s, n) => s.fame = money(s.fame + n * (n > 0 ? 1 + effect(s, 2) + perk(s, 'fame') : 1));
   function earn(s, n) {
@@ -206,7 +228,7 @@
   const series = (s, b, start, n) => marketPrice(s, b) * pow(C.MULT, start) * (pow(C.MULT, n) - 1) / (C.MULT - 1);
   function buyCost(s, b, n = 1) {
     if (!valid(b) || !Number.isSafeInteger(n) || n < 1) return Infinity;
-    return Math.ceil(series(s, b, s.buildings[b].count, n) * (1 - min(C.DISCOUNT_CAP, effect(s, 4) + perk(s, 'buy') + s.abilities.a3 * C.AB_BUY)));
+    return Math.ceil(series(s, b, s.buildings[b].count, n) * (1 - min(C.DISCOUNT_CAP + (s.event && s.event.k === 4 ? 0.12 : 0), effect(s, 4) + perk(s, 'buy') + s.abilities.a3 * C.AB_BUY)));
   }
   function maxBuy(s, b) {
     if (!valid(b) || buildings[b].d > s.district) return 0;
@@ -219,7 +241,7 @@
     if (!owned(s, b)) return 0;
     const x = s.buildings[b], mult = pow(C.MILESTONE_MULT, C.MILESTONES.filter(n => x.count >= n).length);
     return money(buildings[b].rent * x.count * mult * pow(C.REMODEL_MULT + effect(s, 5), x.lv - 1) *
-      (C.HAPPY_MIN + (C.HAPPY_MAX - C.HAPPY_MIN) * x.happy / 100) * (1 + s.abilities.a0 * C.AB_RENT) * (1 + perk(s, 'rent') + perk(s, 'rent' + buildings[b].d)) * (1 + s.stars * C.STAR_BONUS));
+      (C.HAPPY_MIN + (C.HAPPY_MAX - C.HAPPY_MIN) * x.happy / 100) * (1 + s.abilities.a0 * C.AB_RENT) * max(0.2, 1 + perk(s, 'rent') + perk(s, 'rent' + buildings[b].d)) * (1 + s.stars * C.STAR_BONUS));
   }
   const perSec = s => money(buildings.reduce((v, b) => v + rentOf(s, b.id) / period(s, b.id), 0));
   const remodelCost = (s, b) => !owned(s, b) || s.buildings[b].lv >= C.REMODEL_MAX ? Infinity :
@@ -227,7 +249,7 @@
   const netWorth = s => money(s.cash + s.buildings.reduce((v, x, i) => v + (x.count ? series(s, i, 0, x.count) * C.SELL : 0), 0) - s.debt);
   const creditLimit = s => money(netWorth(s) * C.CREDIT + s.fame * C.FAME_CREDIT);
   const title = s => titles.filter(x => s.fame >= x.fameReq).pop().name;
-  const starsGain = s => floor(Math.cbrt(s.earned / C.STAR_UNIT));
+  const starsGain = s => s.earned > C.STAR_UNIT ? max(0, floor((Math.log10(s.earned) - 12) * C.STAR_RATE)) : 0;
   function buy(s, b, n = 1) {
     if (!valid(b) || buildings[b].d > s.district) return fail('미해금 건물');
     if (n === 'max') n = maxBuy(s, b);
@@ -396,9 +418,18 @@
     }
   }
   const rewardCash = (s, seconds) => money(max(C.TAP_BASE, perSec(s)) * seconds);
+  // 목표 48개를 마친 뒤에는 도전 목표가 끝없이 이어진다
+  const QUESTS = [['collect', 150], ['more', 20], ['repair', 15], ['auctionWin', 1], ['fameUp', 80], ['tap', 150], ['talk', 10], ['event', 2]];
+  function missionDef(s, i) {
+    if (i < missions.length) return missions[i];
+    const n = i - missions.length, [type, g] = QUESTS[n % QUESTS.length];
+    return { type, a: 0, goal: Math.ceil(g * (1 + min(3, floor(n / QUESTS.length) * 0.25))), quest: n + 1, text: '도전 목표', cash: 60, gem: 8 };
+  }
+  const questNow = (s, t) => t === 'more' ? s.buildings.reduce((v, x) => v + x.count, 0) : t === 'fameUp' ? floor(s.fame) : s.stats[t] || 0;
   function mission(s) {
-    const i = s.missionIndex, m = missions[i]; if (!m) return null;
-    const now = progress(s, m); return { i, text: m.text, now, goal: m.goal, done: now >= m.goal, cash: rewardCash(s, m.cash), gem: m.gem };
+    const i = s.missionIndex, m = missionDef(s, i);
+    if (m.quest && s.quest.n !== i) s.quest = { n: i, base: questNow(s, m.type) };
+    const now = m.quest ? max(0, questNow(s, m.type) - s.quest.base) : progress(s, m); return { i, text: m.text, now, goal: m.goal, done: now >= m.goal, cash: rewardCash(s, m.cash), gem: m.gem };
   }
   function claimMission(s) {
     const m = mission(s); if (!m || !m.done) return fail('미션 미완료');
@@ -487,9 +518,11 @@
       if (a.phase) { a.timer -= h; if (a.timer <= 1e-9) auctionStep(s, ev); }
       s.auctionTimer += h;
       // 경매 목표를 받았으면 오래 기다리지 않게
-      if (missions[s.missionIndex] && missions[s.missionIndex].type === 'auctionWin') s.auctionTimer = max(s.auctionTimer, C.AUCTION_INTERVAL * 0.7);
+      if (missionDef(s, s.missionIndex).type === 'auctionWin') s.auctionTimer = max(s.auctionTimer, C.AUCTION_INTERVAL * 0.7);
       if (s.auctionTimer >= C.AUCTION_INTERVAL && !s.auction.phase) {
-        s.auctionTimer = 0; const can = buildings.filter(x => x.d <= s.district && x.price * 0.7 <= max(available(s), C.PRICE)).slice(-5), b = pick(can).id, base = marketPrice(s, b) * pow(C.MULT, s.buildings[b].count);
+        s.auctionTimer = 0; const purse = max(available(s), perSec(s) * 240, C.PRICE);
+        const here = buildings.filter(x => x.d <= s.district && x.d >= s.district - 1 && marketPrice(s, x.id) * pow(C.MULT, s.buildings[x.id].count) * 0.7 <= purse).slice(-4);
+        const can = here.length ? here : buildings.filter(x => x.d <= s.district && x.price * 0.7 <= purse).slice(-3), b = pick(can).id, base = marketPrice(s, b) * pow(C.MULT, s.buildings[b].count);
         s.auction = { ...freshAuction(), phase: 1, b, base, price: Math.ceil(base * C.AUCTION_START), timer: C.AUCTION_OFFER,
           limits: [0, 1, 2].map(() => base * (s.stats.auctionWin ? C.RIVAL_MIN + rand() * (C.RIVAL_MAX - C.RIVAL_MIN) : 0.45 + rand() * 0.25) / (1 + effect(s, 6) + perk(s, 'auction'))) };
         ev.push({ type: 'auctionOffer', b, price: s.auction.price });
@@ -503,11 +536,24 @@
           ev.push({ type: 'duelEnd', d: d.d, won, me: d.me, enemy: d.enemy, gem: won ? C.DUEL_GEM : 0 });
         }
       }
+      if (s.event.k >= 0) {
+        s.event.left -= h;
+        if (s.event.left <= 1e-9) { const q = events[s.event.k], miss = q.act && !s.event.fixed; if (!q.act) s.stats.event++;
+          if (miss && q.id === 'pipe') s.buildings.forEach(x => { if (x.count) x.happy = max(0, x.happy - 10); });
+          s.event = freshEvent(); ev.push({ type: 'eventEnd', k: q.i, miss: !!miss && q.id !== 'meteor' }); }
+      } else if (s.missionIndex >= 6 && !d.active) {
+        s.eventTimer += h / max(1, s.speed);
+        if (s.eventTimer >= C.EVENT_INTERVAL) {
+          s.eventTimer = 0; let k = floor(rand() * events.length); if (k === s.lastEvent) k = (k + 1) % events.length;
+          s.lastEvent = k; s.event = { k, left: events[k].time * max(1, s.speed), act: 0, fixed: false }; ev.push({ type: 'eventStart', k });
+        }
+      }
       if (h + 1e-9 >= monthLeft) {
         s.days = Math.round(s.days / C.MONTH) * C.MONTH;
         const rate = 1 - min(0.8, effect(s, 3) + perk(s, 'tax')), tax = s.monthIncome * C.TAX * rate, interest = s.debt * C.INTEREST * rate;
         const paid = min(available(s), tax + interest); s.cash = max(0, s.cash - paid);
         ev.push({ type: 'month', month: s.days / C.MONTH, income: s.monthIncome, tax, interest, paid }); s.monthIncome = 0;
+        if (Math.round(s.days) % 360 === 0) { s.gem = money(s.gem + C.YEAR_GEM); ev.push({ type: 'year', gem: C.YEAR_GEM }); }
       }
       for (const def of staff) {
         const id = def.id, x = s.staff[id];
@@ -523,7 +569,16 @@
     }
     return ev;
   }
-  Object.assign(G, { newState, load, save, tick, buy, sell, remodel, collect, collectAll, repair, answerTalk, tap,
+  // 정전·수도관·별똥별 누르기
+  function eventTap(s) {
+    const q = events[s.event.k]; if (!q || !q.act || s.event.fixed) return fail('지금은 누를 일이 없어요');
+    s.event.act++; let gem = 0;
+    if (q.id === 'meteor') { gem = 1; s.gem = money(s.gem + 1); }
+    const done = s.event.act >= q.act;
+    if (done) { s.event.fixed = true; s.event.left = min(s.event.left, 2.5); s.stats.event++; if (q.id !== 'meteor') { gem = 3; s.gem = money(s.gem + 3); fameAdd(s, 3); } }
+    return ok({ done, gem, act: s.event.act });
+  }
+  Object.assign(G, { eventTap, missionDef, paired, newState, load, save, tick, buy, sell, remodel, collect, collectAll, repair, answerTalk, tap,
     loan, repay, startAuction, bid, passAuction, startDuel, duelTap, duelSkill, hire, levelStaff, gift, assign, unassign,
     upAbility, claimMission, claimAch, claimDaily, offline, claimOffline, redevelop, setSpeed, buyCost, maxBuy,
     rentOf, perSec, remodelCost, staffCost, slots: slotsOf, netWorth, creditLimit, title, mission, canDuel, starsGain, staffTrustStage, fmt });

@@ -302,3 +302,33 @@ svg.k-coin,svg.k-trophy,svg.k-star{--c:#f7a916}svg.k-flyer{--c:#f0762e}svg.k-clo
 .sg{font-size:14px;font-weight:900;margin:8px 2px -2px}.sg small{font-size:11.5px;color:var(--mut)}
 .pp.lock .por{background:#ddd2bd!important}
 #crew button.mr[data-t]{background:#2b2118dd;color:#fff;border:2px solid #fff;font-size:13px}
+/* 동네 사건 */
+#event{display:none;position:absolute;left:58px;right:68px;top:54px;z-index:6;background:#2b2118ec;color:#fff;border-radius:13px;padding:5px 9px 5px 6px;text-align:left;align-items:center;gap:8px;font-size:11.5px;font-weight:700;line-height:1.35;box-shadow:0 3px 10px #0005}
+#event.on{display:flex}
+#event b{font-size:13px;font-weight:900;color:var(--gold2)}#event small{color:#fff;opacity:.75;font-size:11px}
+#event img{width:42px;height:42px;border-radius:10px;object-fit:cover;object-position:50% 0;background:#fff3;flex:none}
+#event .evi{width:34px;height:34px;border-radius:10px;background:#fff2;display:grid;place-items:center;font-size:17px;flex:none}
+#event em{margin-left:auto;font-style:normal;font-weight:900;font-size:14px;background:var(--gold);color:#3a2200;border-radius:9px;padding:5px 8px;white-space:nowrap}
+#event.tapme{background:#7a2418f2;animation:glow .5s infinite alternate}
+#event.tapme:active{transform:scale(.97)}
+#sky{position:absolute;inset:0;z-index:4;pointer-events:none;display:none;overflow:hidden}
+#sky.rain,#sky.snow,#sky.blackout,#sky.meteor{display:block}
+#sky.rain{background:#1c335533}
+#sky.rain::before,#sky.snow::before,#sky.snow::after{content:"";position:absolute;inset:-220px 0 0}
+#sky.rain::before{background:repeating-linear-gradient(100deg,#fff0 0 26px,#dff1ff55 26px 27.5px),linear-gradient(#fff0,#fff0);-webkit-mask:repeating-linear-gradient(#000 0 26px,#0000 26px 70px);mask:repeating-linear-gradient(#000 0 26px,#0000 26px 70px);animation:fall .38s linear infinite}
+@keyframes fall{to{transform:translate(-12px,70px)}}
+#sky.snow::before,#sky.snow::after{background:radial-gradient(circle 3px,#fff 98%,#fff0) 0 0/97px 110px,radial-gradient(circle 2px,#ffffffcc 98%,#fff0) 40px 52px/61px 220px,radial-gradient(circle 4px,#ffffffaa 98%,#fff0) 15px 90px/151px 220px;animation:snow 6s linear infinite}
+#sky.snow::after{background-position:20px 30px,66px 84px,90px 150px;animation-duration:9s;opacity:.8}
+@keyframes snow{to{transform:translate(0,220px)}}
+#sky.blackout{background:radial-gradient(circle at 50% 45%,#050716b0,#03040ee8)}
+#sky.meteor{background:linear-gradient(#0b1040cc,#15124a77)}
+#sky.meteor::before,#sky.meteor::after{content:"";position:absolute;left:80%;top:-10%;width:150px;height:3px;border-radius:9px;background:linear-gradient(90deg,#fff,#9fd4ff00);transform:rotate(-38deg);animation:star 1.5s linear infinite}
+#sky.meteor::after{left:45%;animation-delay:.7s;animation-duration:1.9s}
+@keyframes star{from{translate:60px -40px;opacity:1}to{translate:-420px 340px;opacity:.1}}
+.pr{display:flex;align-items:center;gap:5px;background:var(--card);border:1.5px solid var(--line);border-radius:13px;padding:6px 8px}
+.pr.on{border-color:var(--grn);box-shadow:0 0 0 2px var(--grn)}
+.pr .por{width:44px;border-radius:10px;flex:none}.pr>div{flex:1;min-width:0;padding-left:4px}.pr p{font-size:11.5px;color:var(--mut);font-weight:700}.pr .btn{flex:none;padding:8px 11px;font-size:12.5px}
+.pr img.un{filter:brightness(0) opacity(.45)}
+@media (min-width:900px){#event{left:58px;right:auto;max-width:430px}}
+@media (prefers-reduced-motion:reduce){#sky::before,#sky::after{animation:none!important}}
+#toast{margin-top:44px}

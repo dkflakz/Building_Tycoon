@@ -28,6 +28,32 @@
       });
     } catch (_) {}
   }
+  /* 배경 음악: 동네마다 다른 느린 반복 연주를 그 자리에서 만든다 */
+  let music = store.get('rentday_bgm') !== '0', bgmT = 0, bgmN = 0, bgmG = null;
+  const SONG = [
+    { bpm: 92, ch: [[0, 4, 7, 11], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 17]], mel: [7, -1, 9, 11, -1, 7, 4, -1, 12, -1, 11, 9, -1, 7, -1, -1], root: 60 },
+    { bpm: 104, ch: [[0, 4, 7, 10], [5, 9, 12, 15], [2, 5, 9, 12], [7, 11, 14, 17]], mel: [12, -1, 10, 7, -1, 9, -1, 7, 5, -1, 7, 9, 10, -1, -1, 7], root: 58 },
+    { bpm: 84, ch: [[0, 3, 7, 10], [8, 12, 15, 19], [5, 8, 12, 15], [7, 10, 14, 17]], mel: [12, -1, -1, 10, -1, 7, -1, 8, -1, -1, 7, -1, 3, -1, 5, -1], root: 57 },
+    { bpm: 96, ch: [[0, 4, 7, 9], [7, 11, 14, 16], [5, 9, 12, 14], [0, 4, 7, 9]], mel: [9, -1, 7, -1, 4, 7, -1, 9, 12, -1, -1, 9, 7, -1, 4, -1], root: 62 },
+    { bpm: 70, ch: [[0, 7, 11, 16], [9, 16, 19, 24], [4, 11, 14, 19], [5, 12, 16, 21]], mel: [16, -1, -1, -1, 19, -1, -1, 14, -1, -1, 11, -1, -1, 12, -1, -1], root: 57 }];
+  function note(m, t, len, vol, type) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0004, t + len); o.connect(g); g.connect(bgmG); o.start(t); o.stop(t + len + 0.02);
+  }
+  function bgm() {
+    if (!ac) return; const on = music && !muted && started && !document.hidden;
+    if (!bgmG) { bgmG = ac.createGain(); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2100; bgmG.connect(f); f.connect(ac.destination); bgmG.gain.value = 0; }
+    bgmG.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.25); if (!on) { bgmT = 0; return; }
+    if (ac.state === 'suspended') ac.resume();
+    if (bgmT < ac.currentTime) bgmT = ac.currentTime + 0.08;
+    while (bgmT < ac.currentTime + 0.6) { // 조금 앞까지만 미리 예약
+      const S = SONG[D0] || SONG[0], st = 30 / S.bpm, i = bgmN % 16, bar = Math.floor(bgmN / 16), c = S.ch[Math.floor(bgmN / 8) % 4];
+      if (bgmN % 8 === 0) { note(S.root - 24 + c[0], bgmT, st * 7, 0.05, 'triangle'); c.slice(1).forEach(x => note(S.root - 12 + x, bgmT, st * 7.5, 0.012, 'sine')); }
+      if (i % 2 === 0) note(S.root + c[(i / 2) % 4], bgmT, st * 1.6, 0.013, 'triangle');
+      if (bar % 4 !== 3 && S.mel[i] >= 0 && (bar % 2 === 0 || i % 4 !== 2)) note(S.root + 12 + S.mel[i], bgmT, st * 2.4, 0.02, 'sine');
+      bgmN++; bgmT += st;
+    }
+  }
   const snd = {
     coin: () => beep([[988, 0, 0.07], [1319, 0.06, 0.16]], 'square', 0.022), tap: () => beep([[520 + Math.random() * 80, 0, 0.05]], 'triangle', 0.05),
     buy: () => beep([[392, 0, 0.09], [523, 0.07, 0.09], [659, 0.14, 0.2]], 'triangle', 0.08), up: () => beep([[523, 0, 0.08], [784, 0.08, 0.2]], 'triangle', 0.08),
@@ -50,7 +76,8 @@
   function does(r, ok, sound) { if (r.ok) { if (ok) toast(ok); (snd[sound] || snd.up)(); } else { toast(r.reason); snd.no(); } draw(true); return r.ok; }
   const hired = id => s.staff[id].lv > 0;
   const speech = id => { const h = T.staff[id].hello; return h[Math.floor(now() / 9000) % h.length]; };
-  const face = w => { const i = D.staff.findIndex(x => x.name === w); return i >= 0 ? `c${i}` : w === '금태산' ? 'cboss' : null; }, pic = id => 'c' + id.slice(1);
+  const rv = d => d === 4 ? 'cboss' : 'r' + d;
+  const face = w => { const i = D.staff.findIndex(x => x.name === w); return i >= 0 ? `c${i}` : T.rivals.findIndex(x => x.name === w) >= 0 ? rv(T.rivals.findIndex(x => x.name === w)) : null; }, pic = id => 'c' + id.slice(1);
   if (!Array.isArray(T.talks)) return;
 
   /* ---------- 미션 ---------- */
@@ -59,12 +86,12 @@
     return { own: m.a === 0 ? '할머니의 해바라기 빌라 물려받기' : `${b} ${g}채 갖기`, total: `건물 모두 합쳐 ${g}채 모으기`, remodel: `건물 하나를 ${g}단계로 리모델링`, collect: `월세 ${g}번 받기`, tap: `전단지 ${g}번 돌리기`,
       repair: `수리 요청 ${g}번 해결하기`, talk: `세입자 고민 ${g}번 들어주기`, hire: `직원 ${g}명 뽑기`, staffLv: `직원 한 명을 ${g}레벨로 키우기`, income: `1초에 ${won(g)} 벌기`,
       auctionWin: `경매에서 ${g}번 낙찰받기`, duelWin: `${dn} 구역 대결에서 이기기`, fame: `평판 ${g} 만들기`, ability: `능력을 모두 합쳐 ${g}번 강화하기`,
-      sell: '건물 한 채 팔아 보기', loanRepay: '은행에서 빌린 돈 갚아 보기' }[m.type];
+      sell: '건물 한 채 팔아 보기', loanRepay: '은행에서 빌린 돈 갚아 보기', more: `건물 ${g}채 더 사기`, fameUp: `평판 ${g} 더 올리기`, event: `동네 사건 ${g}번 겪기` }[m.type];
   };
   const mhint = m => ({ own: '건물 메뉴에서 살 수 있어요', total: '건물 메뉴에서 더 사 보세요', remodel: '건물 메뉴의 리모델링 단추', collect: '건물 위 동전 말풍선을 누르세요', tap: '오른쪽 아래 전단지를 누르세요',
     repair: '빨간 공구 말풍선이 뜨면 누르세요', talk: '파란 말풍선이 뜨면 누르세요', hire: '직원 메뉴에서 영입', staffLv: '직원 메뉴에서 얼굴을 누르세요', income: '건물을 사고 리모델링하세요', auctionWin: '경매 단추가 반짝일 때 도전',
-    duelWin: '황금탑 단추를 누르세요', fame: '수리·상담·구매로 오릅니다', ability: '능력 메뉴에서 보석으로 강화', sell: '건물 메뉴의 팔기 단추', loanRepay: '은행 메뉴에서 빌리고 갚기' }[m.type]);
-  const mgo = m => ({ own: 'b', total: 'b', remodel: 'b', sell: 'b', income: 'b', hire: 's', staffLv: 's', ability: 'a', loanRepay: 'f' }[m.type]);
+    duelWin: '황금탑 단추를 누르세요', fame: '수리·상담·구매로 오릅니다', ability: '능력 메뉴에서 보석으로 강화', sell: '건물 메뉴의 팔기 단추', loanRepay: '은행 메뉴에서 빌리고 갚기', more: '건물 메뉴에서 더 사 보세요', fameUp: '수리·상담·구매로 오릅니다', event: '몇 분마다 저절로 찾아와요' }[m.type]);
+  const mgo = m => ({ own: 'b', total: 'b', remodel: 'b', sell: 'b', income: 'b', hire: 's', staffLv: 's', ability: 'a', loanRepay: 'f', more: 'b' }[m.type]);
   /* 목표를 누르면 나오는 자세한 설명 */
   const mguide = m => {
     const b = D.buildings[m.a] || {}, d = D.districts[m.type === 'own' ? b.d : m.a] || {};
@@ -82,13 +109,16 @@
       duelWin: [`이기면 다음 동네로 갈 수 있어요.`, [`<b>${d.name}</b> 건물 6가지를 모두 한 채 이상 사요.`, `평판을 <b>${d.fameReq}</b>까지 올려요. 지금은 ${G.fmt(s.fame)}이에요.`, '<b>황금탑</b> 단추를 눌러 20초 동안 상대보다 손님을 많이 모아요. 화면을 빠르게 누르고 기술도 쓰세요.']],
       fame: ['평판이 오르면 새 직원을 만나고 은행에서 더 빌릴 수 있어요.', ['빨간 공구 말풍선을 눌러 수리해요.', '파란 말풍선을 눌러 고민을 들어줘요.', '새 건물을 사도 조금씩 올라요.']],
       ability: ['능력은 한 번 올리면 계속 효과가 있어요.', ['아래 <b>능력</b> 메뉴를 열어요.', '보석으로 원하는 능력을 올려요. 어떤 능력이든 올린 횟수를 모두 합쳐 세어요.', '처음에는 <b>월세+</b>를 추천해요.']],
+      more: ['이 목표를 받은 뒤에 새로 산 건물만 세어요.', ['아래 <b>건물</b> 메뉴를 열어요.', '오른쪽 위에서 <b>10채</b>나 <b>최대</b>를 고르면 한꺼번에 살 수 있어요.']],
+      fameUp: ['이 목표를 받은 뒤에 오른 평판만 세어요.', ['빨간 공구와 파란 말풍선을 부지런히 눌러요.', '건물을 사도 조금씩 올라요. <b>방송 촬영</b> 사건이 오면 세 배로 올라요.']],
+      event: ['비, 축제, 정전 같은 일이 몇 분마다 동네에 찾아와요.', ['게임을 켜 두면 저절로 시작돼요.', '정전과 수도관 파열은 위쪽 사건 칸을 여러 번 눌러 해결해야 세어요.']],
       sell: ['건물은 필요할 때 다시 팔 수 있어요.', ['아래 <b>건물</b> 메뉴를 열어요.', '가진 건물의 <b>팔기</b>를 누르고 한 채만 골라요.', '여러 채 가진 싼 건물을 파는 게 좋아요.']],
       loanRepay: ['급할 때 은행에서 돈을 빌릴 수 있어요. 대신 이자가 붙어요.', ['아래 <b>은행</b> 메뉴를 열어 돈을 조금 빌려요.', '같은 화면에서 바로 <b>갚기</b>를 눌러요.']] }[m.type];
   };
   function missionModal(m) {
-    const M = D.missions[m.i], [why, how] = mguide(M), pc = Math.min(100, m.now / m.goal * 100), go = mgo(M) || M.type === 'duelWin';
+    const M = G.missionDef(s, m.i), [why, how] = mguide(M), pc = Math.min(100, m.now / m.goal * 100), go = mgo(M) || M.type === 'duelWin';
     open('mission', box(`<h2>${mtext(M)}</h2><p style="text-align:center">${why}</p>
-      <div><div class="row" style="justify-content:space-between;font-weight:800"><span>목표 ${m.i + 1} / ${D.missions.length}</span><span>${G.fmt(Math.min(m.now, m.goal))} / ${G.fmt(m.goal)}</span></div><div class="pb"><i style="width:${pc}%"></i></div></div>
+      <div><div class="row" style="justify-content:space-between;font-weight:800"><span>${M.quest ? `도전 목표 ${M.quest}번째` : `목표 ${m.i + 1} / ${D.missions.length}`}</span><span>${G.fmt(Math.min(m.now, m.goal))} / ${G.fmt(m.goal)}</span></div><div class="pb"><i style="width:${pc}%"></i></div></div>
       <ol class="how">${how.map(x => `<li>${x}</li>`).join('')}</ol>
       <div class="note" style="text-align:center">다 하면 <b>${won(m.cash)}</b>과 ${ic('gem')} <b>${m.gem}개</b>를 받아요</div>
       <div class="acts"><button class="btn w wide" data-act="close">닫기</button>${go ? '<button class="btn wide" data-act="missiongo">바로 가기</button>' : ''}</div>`));
@@ -135,8 +165,9 @@
     set($('speed'), `${s.speed}${slim ? '배' : '배속'}`);
     const tr = $('trow'); tr.classList.remove('t1', 't2'); if (tr.scrollWidth > tr.clientWidth) { tr.classList.add('t1'); if (tr.scrollWidth > tr.clientWidth) tr.classList.add('t2'); }
     const m = G.mission(s);
-    if (m) { const M = D.missions[m.i]; cls($('mission'), 'done', m.done); set($('mt'), mtext(M)); set($('md'), m.done ? `눌러서 ${won(m.cash)}과 보석 ${m.gem}개 받기` : `${mhint(M)} · ${G.fmt(Math.min(m.now, m.goal))}/${G.fmt(m.goal)}`); set($('mg'), m.done ? '받기' : '자세히'); }
+    if (m) { const M = G.missionDef(s, m.i); cls($('mission'), 'done', m.done); set($('mt'), mtext(M)); set($('md'), m.done ? `눌러서 ${won(m.cash)}과 보석 ${m.gem}개 받기` : `${mhint(M)} · ${G.fmt(Math.min(m.now, m.goal))}/${G.fmt(m.goal)}`); set($('mg'), m.done ? '받기' : '자세히'); }
     else { set($('mt'), '모든 목표를 이뤘습니다!'); set($('md'), '이제 재개발로 더 큰 도시를 만들어 보세요'); set($('mg'), '완료'); cls($('mission'), 'done', false); }
+    drawEvent();
     const a = s.auction; cls($('bAuc'), 'hot', a.phase === 1); set($('aucT'), a.phase === 1 ? `${Math.ceil(a.timer)}초` : a.phase === 2 ? '진행 중' : '경매');
     const c = G.canDuel(s, D0); $('bDuel').style.display = s.won[D0] ? 'none' : ''; cls($('bDuel'), 'hot', c.ok && G.perSec(s) > duelRate() * 0.55);
     cls($('all'), 'on', s.abilities.a5 > 0 && !(s.staff.s0.assigned) && s.buildings.some(x => x.stack));
@@ -146,7 +177,19 @@
     cls($('dr'), 'on', dailyReady() || D.achievements.some(x => !s.ach[x.id] && aprog(x) >= x.goal));
     setH($('dist'), D.districts.map(d => { const ok = d.id <= s.district; const alert = ok && d.id !== D0 && s.buildings.some((x, b) => D.buildings[b].d === d.id && (x.repair >= 0 || x.talk)); return `<button data-act="dist" data-d="${d.id}" class="${d.id === D0 ? 'on' : ''} ${ok ? '' : 'lock'}">${ok ? '' : ic('lock')}${big ? d.name : ['골목', '역 앞', '도심', '바다', '달'][d.id]}${alert ? '<em class="al"></em>' : ''}</button>`; }).join(''));
   }
+  /* 동네 사건 칸과 날씨 */
+  function drawEvent() {
+    const E = s.event, q = D.events[E.k], el = $('event'), on = !!q && !(modal === 'scene' || modal === 'title');
+    cls(el, 'on', on); const w = q ? (['rain', 'snow', 'blackout', 'meteor'].includes(q.id) && !(E.fixed && q.id === 'blackout') ? q.id : '') : '';
+    if ($('sky').className !== w) $('sky').className = w;
+    if (!on) return;
+    const talk = html.ev && now() - html.evAt < 6000, f = talk && face(html.ev.who);
+    cls(el, 'tapme', q.act > 0 && !E.fixed);
+    setH(el, `${f ? `<img src="assets/${f}.webp" alt="">` : `<b class="evi">${ic({ rain: 'news', festival: 'gift', blackout: 'bolt', tv: 'star', moving: 'home', market: 'coin', cats: 'heart', snow: 'star', tourist: 'map', sale: 'tag', pipe: 'fix', meteor: 'gem' }[q.id])}</b>`}<span><b>${q.name} <small>${Math.ceil(E.left / Math.max(1, s.speed))}초</small></b><br>${talk ? W(html.ev.text) : E.fixed ? '해결했어요!' : q.desc}</span>${q.act && !E.fixed ? `<em>${E.act}/${q.act}</em>` : ''}`);
+  }
   const ready = x => { const u = x.unlock; return u.type === 'building' ? s.buildings[u.v].count > 0 : u.type === 'fame' ? s.fame >= u.v : u.type === 'district' ? s.district >= u.v : s.gem >= u.v; };
+  const seenPair = p => (s.seen || {})[p.id];
+  const openTabKeep = t => { if (tab !== t) openTab(t); };
   const canHire = x => !hired(x.id) && ready(x) && s.gem >= x.gemCost;
   const seen = id => (s.seen || {})[id] || 0;
   const newStory = id => hired(id) && G.staffTrustStage(s, id) > seen(id);
@@ -172,7 +215,9 @@
         return `<button class="pp ${h ? '' : ready(x) ? 'new' : 'lock'} ${p.assigned ? 'on' : ''}" data-act="crew" data-id="${x.id}">${p.assigned ? '<i>근무 중</i>' : ''}<span class="dot ${canHire(x) || newStory(x.id) ? 'on' : ''}">!</span><span class="por p-${x.id}"><img src="assets/${pic(x.id)}.webp" alt=""></span>${h || ready(x) ? x.name : '???'}<small>${h ? x.role + ' Lv.' + p.lv : ready(x) ? (s.gem >= x.gemCost ? '영입 가능' : `보석 ${x.gemCost}개 필요`) : '아직 못 만남'}</small></button>`; };
       const GR = [['처음 동료', 0, 8], ['햇살 골목', 8, 12], ['역 앞 상가', 12, 16], ['도심 업무지구', 16, 20], ['바다 신도시', 20, 24], ['달 기지', 24, 28]];
       return `<div class="note">함께 일하는 자리 <b>${n}/${slots}</b> · 만난 직원 ${got}/${D.staff.length}<br>자리는 능력 메뉴의 직원 자리에서 늘릴 수 있어요</div>${free > 0 ? `<button class="btn g" style="padding:11px;font-size:14px" data-act="fillstaff">쉬는 직원 ${free}명 모두 일하기</button>` : ''}` +
-        GR.map(([t, p, q]) => `<h3 class="sg">${t} <small>${D.staff.slice(p, q).filter(x => hired(x.id)).length}/${q - p}</small></h3><div class="people">${D.staff.slice(p, q).map(card).join('')}</div>`).join('');
+        GR.map(([t, p, q]) => `<h3 class="sg">${t} <small>${D.staff.slice(p, q).filter(x => hired(x.id)).length}/${q - p}</small></h3><div class="people">${D.staff.slice(p, q).map(card).join('')}</div>`).join('') +
+        `<h3 class="sg">단짝 <small>둘이 함께 일하면 힘이 나요 ${D.pairs.filter(p => G.paired(s, p)).length}/${D.pairs.length}</small></h3>` + D.pairs.map(p => { const on = G.paired(s, p), A = D.staff.find(x => x.id === p.a), B = D.staff.find(x => x.id === p.b), met = hired(p.a) && hired(p.b), nm = x => hired(x.id) || ready(x) ? x.name : '???';
+          return `<div class="pr ${on ? 'on' : ''}"><span class="por p-${p.a}"><img src="assets/${pic(p.a)}.webp" alt="" class="${hired(p.a) ? '' : 'un'}"></span><span class="por p-${p.b}"><img src="assets/${pic(p.b)}.webp" alt="" class="${hired(p.b) ? '' : 'un'}"></span><div><b>${met ? W(T.pairs[p.id].name) : nm(A) + ' · ' + nm(B)}</b><p>${p.desc}${on ? ' (적용 중)' : ''}</p></div>${met ? `<button class="btn ${seenPair(p) ? 'w' : ''}" data-act="pair" data-id="${p.id}">이야기</button>` : ''}</div>`; }).join('');
     },
     a() {
       const I = ['coin', 'flyer', 'clock', 'tag', 'heart', 'bag', 'staff', 'ff'];
@@ -185,13 +230,13 @@
       return `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('chart')} 동네 시세</h3><p>100보다 낮으면 싸게 사고, 높으면 비싸게 팔 수 있어요</p>${D.districts.slice(0, s.district + 1).map(d => `<div class="mk"><span>${d.name}</span>${line(hist[d.id])}<b class="${s.market[d.id] >= 100 ? 'up' : 'dn'}">${s.market[d.id]}${s.market[d.id] >= 100 ? '▲' : '▼'}</b></div>`).join('')}</div></div>
       <div class="card">${ic('bank', 'ii')}<div><h3>해바라기 은행</h3><p>빌린 돈 <b class="up">${won(s.debt)}</b> · 더 빌릴 수 있는 돈 ${won(left)}</p><p>한 달(30초)마다 이자 2%가 나가요</p><div class="acts"><button class="btn" data-act="loan" data-f=".5" ${left >= 1 ? '' : 'disabled'}>절반 빌리기</button><button class="btn" data-act="loan" data-f="1" ${left >= 1 ? '' : 'disabled'}>모두 빌리기</button><button class="btn g" data-act="repay" ${s.debt > 0 && s.cash > 0 ? '' : 'disabled'}>갚기</button></div></div></div>
       <div class="card">${ic('month', 'ii')}<div><h3>지난달 정산</h3>${lastMonth ? `<p>번 돈 <b>+${won(lastMonth.income)}</b></p><p>세금 ${won(lastMonth.tax)} · 이자 ${won(lastMonth.interest)}</p>` : '<p>첫 달이 지나면 보여 드릴게요</p>'}<p>내 총재산 <b>${won(G.netWorth(s))}</b></p></div></div>
-      <div class="card">${ic('crane', 'ii')}<div><h3>도시 재개발 <small>별 ${s.stars}개 (월세 +${s.stars * 5}%)</small></h3><p>처음부터 다시 시작하는 대신, 월세가 영원히 오르는 별을 받아요. 직원·능력·보석은 그대로예요.</p><div class="acts"><button class="btn r" data-act="redev" ${can ? '' : 'disabled'}>${s.district < 2 ? '도심 업무지구부터 가능' : `별 ${G.fmt(g)}개 받고 재개발`}</button></div></div></div>`;
+      <div class="card">${ic('crane', 'ii')}<div><h3>도시 재개발 <small>별 ${s.stars}개 (월세 +${s.stars * 5}%)</small></h3><p>처음부터 다시 시작하는 대신, 월세가 영원히 오르는 별을 받아요. 멀리 갈수록 별을 많이 줘요. 직원·능력·보석은 그대로예요.</p><div class="acts"><button class="btn r" data-act="redev" ${can ? '' : 'disabled'}>${s.district < 2 ? '도심 업무지구부터 가능' : `별 ${G.fmt(g)}개 받고 재개발`}</button></div></div></div>`;
     },
     r() {
       const dr = dailyReady(), k = s.dailyIndex, list = D.achievements.slice().sort((a, b) => rank(a) - rank(b));
       return `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gift')} 매일 출석 선물</h3><div class="days" style="margin:8px 0">${D.daily.map((d, i) => `<div class="${i < k || (!dr && k === 0 && s.lastDaily > 0) ? 'got' : i === k && dr ? 'now' : ''}">${d.day}일${ic('gem')}${d.gem}</div>`).join('')}</div><button class="btn wide" style="width:100%" data-act="daily" ${dr ? '' : 'disabled'}>${dr ? '오늘 선물 받기' : '내일 또 만나요'}</button></div></div>` +
         (D.achievements.filter(a => !s.ach[a.id] && aprog(a) >= a.goal).length > 1 ? `<button class="btn g" style="padding:12px;font-size:14px" data-act="achall">받을 수 있는 보상 한꺼번에 받기</button>` : '') + list.map(a => { const v = aprog(a), ok = v >= a.goal, got = s.ach[a.id]; return `<div class="card ${got ? 'off' : ''}">${ic({ total: 'home', tap: 'flyer', collect: 'coin', repair: 'fix', talk: 'talk', hire: 'staff', staffLv: 'staff', remodel: 'crane', auctionWin: 'hammer', income: 'chart', fame: 'star', ability: 'bolt' }[a.type] || 'trophy', 'ii')}<div class="row"><div style="flex:1"><h3>${atext(a)}</h3><p>${got ? '받았어요' : `${G.fmt(Math.min(v, a.goal))} / ${G.fmt(a.goal)}`}</p><div class="pb"><i style="width:${Math.min(100, v / a.goal * 100).toFixed(0)}%"></i></div></div><button class="btn" data-act="ach" data-id="${a.id}" ${ok && !got ? '' : 'disabled'}>${ic('gem')} ${a.gem}</button></div></div>`; }).join('') +
-        `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gear')} 설정</h3><div class="acts"><button class="btn w" data-act="mute">소리 ${muted ? '켜기' : '끄기'}</button><button class="btn w" data-act="intro">처음 이야기 다시 보기</button><button class="btn w" data-act="reset">처음부터 새로 하기</button></div></div></div>`;
+        `<div class="card" style="grid-template-columns:1fr"><div><h3>${ic('gear')} 설정</h3><div class="acts"><button class="btn w" data-act="mute">소리 ${muted ? '켜기' : '끄기'}</button><button class="btn w" data-act="bgm">음악 ${music ? '끄기' : '켜기'}</button><button class="btn w" data-act="intro">처음 이야기 다시 보기</button><button class="btn w" data-act="reset">처음부터 새로 하기</button></div></div></div>`;
     }
   };
   const rank = a => s.ach[a.id] ? 2 : aprog(a) >= a.goal ? 0 : 1;
@@ -221,7 +266,7 @@
   function drawScene() {
     const c = scene, l = c.lines[c.i], me = l.who === '사장님', f = l.face !== undefined ? l.face : me ? c.lines.slice(0, c.i).map(x => face(x.who)).filter(Boolean).pop() || null : face(l.who), last = c.i === c.lines.length - 1;
     open('scene', `<div class="talkbox" data-act="${last && c.choices ? '' : 'next'}"><div class="bgd ${(c.bg || '').startsWith('map') || f ? 'far' : 'near'}" style="background-image:linear-gradient(#0002,#0006),url(assets/${c.bg || 'title'}.webp)"></div>${c.lines.length > 2 ? '<button class="skip" data-act="skip">건너뛰기</button>' : ''}
-      ${f ? `<img class="who ${me ? 'dim' : ''} ${c.f === f ? '' : 'in'} ${f[0] === 'c' ? '' : 'obj'}" src="assets/${f}.webp" alt="">` : '<span></span>'}<div class="say"><b class="n">${W(l.who)}</b><div class="tx">${W(l.text)}</div>${last && c.choices ? `<div class="acts" style="flex-direction:column;margin-top:12px">${c.choices.map((x, i) => `<button class="btn ${i ? 'w' : ''}" style="padding:9px 11px;font-size:14.5px" data-act="choice" data-i="${i}">${x.t ? `${W(x.t)}<small class="ef">${x.h}</small>` : W(x)}</button>`).join('')}</div>` : '<span class="nx">누르면 다음 ▼</span>'}</div></div>`); c.f = f;
+      ${f ? `<img class="who ${me ? 'dim' : ''} ${c.f === f ? '' : 'in'} ${'cr'.includes(f[0]) ? '' : 'obj'}" src="assets/${f}.webp" alt="">` : '<span></span>'}<div class="say"><b class="n">${W(l.who)}</b><div class="tx">${W(l.text)}</div>${last && c.choices ? `<div class="acts" style="flex-direction:column;margin-top:12px">${c.choices.map((x, i) => `<button class="btn ${i ? 'w' : ''}" style="padding:9px 11px;font-size:14.5px" data-act="choice" data-i="${i}">${x.t ? `${W(x.t)}<small class="ef">${x.h}</small>` : W(x)}</button>`).join('')}</div>` : '<span class="nx">누르면 다음 ▼</span>'}</div></div>`); c.f = f;
   }
   function endScene(i) { const c = scene; scene = null; if (c.end) c.end(i); if (!scene && modal === 'scene') close(); }
 
@@ -271,14 +316,14 @@
     const r = T.rivals[D0], c = G.canDuel(s, D0), d = D.districts[D0], miss = D.buildings.filter(b => b.d === D0 && !s.buildings[b.id].count);
     if (s.duel.active) return;
     const rate = duelRate(), gap = G.perSec(s) / rate;
-    open('duel0', box(`<div class="row"><img src="assets/${D0 === 4 ? 'cboss' : 'tower'}.webp" alt="" style="width:112px;border-radius:14px"><div><h2 style="text-align:left">${W(r.name)}</h2><p>${W(r.title)}</p></div></div><p style="background:#fff;border-radius:12px;padding:11px 14px">“${W(r.taunt)}”</p>
+    open('duel0', box(`<div class="row"><img src="assets/${rv(D0)}.webp" alt="" style="width:112px;border-radius:14px"><div><h2 style="text-align:left">${W(r.name)}</h2><p>${W(r.title)}</p></div></div><p style="background:#fff;border-radius:12px;padding:11px 14px">“${W(r.taunt)}”</p>
       <p><b>20초 동안 월세 벌기 대결!</b> 이기면 ${D0 < 4 ? j(D.districts[D0 + 1].name, '이', '가') + ' 열려요' : '이야기의 마지막이 열려요'}.</p>
       <p>${ic(miss.length ? 'x' : 'check')} 이 구역 건물 6가지 모두 갖기${miss.length ? ` (남은 것: ${miss.map(b => b.name).join(', ')})` : ''}<br>${ic(s.fame >= d.fameReq ? 'check' : 'x')} 평판 ${G.fmt(s.fame)} / ${d.fameReq}<br>${ic('chart')} 1초에 버는 돈<br><span class="cmp"><span>상대 <b>${won(rate)}</b></span><span>나 <b>${won(G.perSec(s))}</b></span></span><b>${gap > 1 ? '충분히 이길 수 있어요!' : gap > 0.55 ? '열심히 두드리면 이길 만해요' : '아직 힘들어요. 건물을 더 키우고 오세요'}</b></p>
       <div class="acts"><button class="btn w wide" data-act="close">나중에</button><button class="btn r wide" data-act="dgo" ${c.ok ? '' : 'disabled'}>대결 시작!</button></div>`));
   }
   function duelView() {
     const d = s.duel, sk = [['홍보전', '4초간 2배'], ['깜짝 할인', '5초치 한 번에'], ['단골 총출동', '상대 3초 정지']], r = T.rivals[d.d], p = d.me / Math.max(1, d.me + d.enemy) * 100;
-    return `<div class="scene" style="background-image:url(assets/duel.webp)"><h2>${Math.ceil(d.left)}초 남았어요!</h2><div class="vs"><figure><img src="assets/c0.webp" alt="">우리 회사<br>${won(d.me)}</figure><figure><img src="assets/${d.d === 4 ? 'cboss' : 'tower'}.webp" alt="" ${d.stop > 0 ? 'style="filter:grayscale(1)"' : ''}>${W(r.name)}<br>${won(d.enemy)}</figure></div>
+    return `<div class="scene" style="background-image:url(assets/duel.webp)"><h2>${Math.ceil(d.left)}초 남았어요!</h2><div class="vs"><figure><img src="assets/c0.webp" alt="">우리 회사<br>${won(d.me)}</figure><figure><img src="assets/${rv(d.d)}.webp" alt="" ${d.stop > 0 ? 'style="filter:grayscale(1)"' : ''}>${W(r.name)}<br>${won(d.enemy)}</figure></div>
       <div><div class="tug"><i style="width:${p.toFixed(1)}%"></i></div></div><div class="sk">${sk.map((x, i) => `<button data-act="dsk" data-i="${i}" ${d.cd[i] > 0 ? 'disabled' : ''}>${d.cd[i] > 0 ? Math.ceil(d.cd[i]) + '초' : x[0]}<small>${x[1]}</small></button>`).join('')}</div><button class="hit" data-act="dtap">두드려서 손님 부르기! ${d.boost > 0 ? '2배!' : ''}</button></div>`;
   }
   // 빠르게 바뀌는 창은 누르는 중에 갈아 끼우지 않음
@@ -305,13 +350,16 @@
       else if (e.type === 'auctionTick' && modal === 'auction') snd.tap();
       else if (e.type === 'auctionEnd') { if (e.won) { const f = () => open('won', box(`<h2>낙찰받았어요!</h2><img src="assets/b${e.b}.webp" alt="" style="width:170px;margin:auto"><p style="text-align:center">${D.buildings[e.b].name} 1채를 ${won(e.price)}에 샀습니다.<br>덤으로 ${e.gem ? `보석 ${e.gem}개` : '리모델링 1단계'}까지!</p><button class="btn" data-act="close">좋았어</button>`)); snd.win(); if (modal === 'auction') f(); else later(f); buildMap(); } else if (modal === 'auction') { toast('다른 사람이 가져갔어요. 다음 기회에!'); snd.lose(); close(); } }
       else if (e.type === 'month') { lastMonth = e; set($('nt'), `${(e.month - 1) % 12 + 1}월 정산 · 번 돈 ${won(e.income)}, 세금과 이자 ${won(e.paid)}`); }
+      else if (e.type === 'eventStart') { const q = D.events[e.k], all = T.events[q.id].say, met = all.filter(l => D.staff.some(x => x.name === l.who && hired(x.id))), t = met.length ? met : all; html.ev = t[Math.floor(Math.random() * t.length)]; html.evAt = now(); snd.ding(); }
+      else if (e.type === 'eventEnd') { const q = D.events[e.k], t = T.events[q.id].end; toast(e.miss ? (q.id === 'pipe' ? '물난리로 세입자들이 속상해해요' : '한참 만에 불이 들어왔어요') : t[Math.floor(Math.random() * t.length)]); }
+      else if (e.type === 'year') toast(`한 해를 잘 보낸 선물로 보석 ${e.gem}개를 받았어요`);
       else if (e.type === 'duelEnd') duelEnd(e);
       else if (e.type === 'staffReady') { const x = D.staff.find(q => q.id === e.id); toast(e.stage ? `${x.name}의 새 이야기가 열렸어요` : `${x.name} 님이 함께 일하고 싶어 해요`); snd.ding(); }
       else if (e.type === 'missionDone') snd.ding();
     }
   }
   function duelEnd(e) {
-    const r = T.rivals[e.d], bg = 'duel', f = e.d === 4 ? 'cboss' : 'tower'; e.won ? snd.win() : snd.lose(); save();
+    const r = T.rivals[e.d], bg = 'duel', f = rv(e.d); e.won ? snd.win() : snd.lose(); save();
     play([{ who: r.name, text: e.won ? r.win : r.lose, face: f }], { bg, end() {
       if (!e.won) { toast('건물을 더 키워서 다시 도전해 보세요'); return; }
       if (e.d === 4) { play(T.ending, { bg: 'title', end() { open('end', box(`<img class="hero" src="assets/map4.webp" alt=""><h2>오늘도 입금 완료, 끝까지 해냈어요!</h2><p style="text-align:center">이제 재개발을 하거나, 이대로 계속 키울 수 있어요.</p><button class="btn" data-act="close">계속하기</button>`)); } }); return; }
@@ -331,6 +379,9 @@
     buy(e, d) { const first = !s.buildings[+d.b].count; does(G.buy(s, +d.b, +d.n), first ? `${D.buildings[+d.b].name}의 주인이 됐어요!` : '', 'buy'); }, remodel(e, d) { const b = +d.b; if (does(G.remodel(s, b), `${j(D.buildings[b].name, '이', '가')} 더 멋져졌어요`)) flyLot(b, '리모델링!', true); },
     sell(e, d) { sellModal(+d.b); }, dosell(e, d) { const r = G.sell(s, +d.b, +d.n); close(); does(r, r.ok ? `${won(r.cash)}에 팔았어요` : '', 'coin'); },
     crew(e, d) { staffModal(d.id); }, hire(e, d) { if (does(G.hire(s, d.id), '', 'win')) { G.assign(s, d.id); const x = D.staff.find(q => q.id === d.id); close(); play([{ who: x.name, text: T.staff[d.id].hello[0] }, { who: x.name, text: `앞으로 잘 부탁드려요. ${x.desc}` }], { bg: 'map' + D0 }); } },
+    evtap(e) { const r = G.eventTap(s); if (!r.ok) return; html.evAt = 0; snd.tap(); if (r.gem) fly(e.clientX || 200, (e.clientY || 200) - 10, `보석 +${r.gem}`, r.done); if (r.done) snd.win(); drawHud(); },
+    pair(e, d) { const p = D.pairs.find(x => x.id === d.id); (s.seen = s.seen || {})[p.id] = 1; close(); play(T.pairs[p.id].lines.map(l => ({ ...l })), { bg: 'map' + D0, end() { openTabKeep('s'); } }); },
+    bgm() { music = !music; store.set('rentday_bgm', music ? '' : '0'); bgm(); html.p = null; drawPanel(); },
     fillstaff() { let k = 0; D.staff.filter(x => hired(x.id) && !s.staff[x.id].assigned).forEach(x => { if (G.assign(s, x.id).ok) k++; }); if (k) { toast(`${k}명이 함께 일하기 시작했어요`); snd.up(); } draw(true); },
     assign(e, d) { does(s.staff[d.id].assigned ? G.unassign(s, d.id) : G.assign(s, d.id)); staffModal(d.id); }, slv(e, d) { does(G.levelStaff(s, d.id)); staffModal(d.id); }, gift(e, d) { does(G.gift(s, d.id), '고마워해요! 신뢰도가 올랐어요'); staffModal(d.id); },
     story(e, d) { const i = +d.i, q = T.staff[d.id].stories[i]; s.seen = s.seen || {}; s.seen[d.id] = Math.max(seen(d.id), i + 1); play(q.lines, { bg: 'map' + Math.min(4, D.staff.findIndex(x => x.id === d.id) % 5) }); },
@@ -339,7 +390,7 @@
     daily() { const r = G.claimDaily(s, now()); does(r, r.ok ? `보석 ${r.gem}개와 ${won(r.cash)}을 받았어요` : '', 'win'); }, ach(e, d) { const r = G.claimAch(s, d.id); does(r, r.ok ? `보석 ${r.gem}개!` : '', 'win'); },
     achall() { let g = 0; D.achievements.forEach(a => { if (!s.ach[a.id] && aprog(a) >= a.goal) { const r = G.claimAch(s, a.id); if (r.ok) g += r.gem; } }); if (g) { toast(`보석 ${G.fmt(g)}개를 받았어요!`); snd.win(); draw(true); } },
     mission() { const m = G.mission(s); if (!m) return; if (m.done) { const r = G.claimMission(s); does(r, `${won(r.cash)}과 보석 ${r.gem}개를 받았어요`, 'win'); return; } missionModal(m); },
-    missiongo() { const m = G.mission(s); close(); if (!m) return; const M = D.missions[m.i], t = mgo(M); if (M.type === 'own' || M.type === 'duelWin') { const d = M.type === 'own' ? D.buildings[M.a].d : M.a; if (d <= s.district && d !== D0) goDist(d); } if (M.type === 'duelWin') return duelStart(); if (t) { if (tab !== t) openTab(t); } else toast(mhint(M)); },
+    missiongo() { const m = G.mission(s); close(); if (!m) return; const M = G.missionDef(s, m.i), t = mgo(M); if (M.type === 'own' || M.type === 'duelWin') { const d = M.type === 'own' ? D.buildings[M.a].d : M.a; if (d <= s.district && d !== D0) goDist(d); } if (M.type === 'duelWin') return duelStart(); if (t) { if (tab !== t) openTab(t); } else toast(mhint(M)); },
     flyer: flyerTap, all() { const r = G.collectAll(s); if (r.ok) { toast(`모두 ${won(r.cash)} 받았어요`); snd.coin(); drawMap(); } },
     speed() { const n = s.speed % (1 + s.abilities.a7) + 1; if (!s.abilities.a7) { toast('능력 메뉴의 빨리 감기를 배우면 빨라져요'); return; } G.setSpeed(s, n); snd.tap(); drawHud(); },
     auction() { if (!s.auction.phase) { toast(`다음 경매까지 ${Math.max(1, Math.ceil((G.C.AUCTION_INTERVAL - s.auctionTimer) / s.speed))}초쯤 남았어요`); return; } open('auction', auctionView()); }, astart() { G.startAuction(s); drawModal(); }, abid() { const r = G.bid(s); if (r.ok) snd.up(); else { toast(r.reason); snd.no(); } holding = false; drawModal(); }, apass() { G.passAuction(s); close(); },
@@ -369,6 +420,7 @@
   let t0 = now(), n = 0, saveAt = 0;
   function loop() {
     const t = now(), dt = (t - t0) / 1000; t0 = t;
+    if (n % 2 === 0) bgm();
     if (!started) return;                                       // 첫 화면에서는 시간이 가지 않음
     if (dt > 60) { offline0 = dt; welcome(); return; }           // 오래 쉬었다 온 경우
     if (modal === 'off') return;
@@ -395,8 +447,8 @@
     if (raw) { try { const o = JSON.parse(raw); s.seen = o.seen && typeof o.seen === 'object' ? o.seen : {}; s.intro = o.intro ? 1 : 0; s.told = o.told; } catch (_) {} offline0 = (now() - s.last) / 1000; }
     else gift = !!store.get('daegunmulju_tycoon_clean_v11');
     D0 = s.district; buildMap(); openTab(null); draw(true); showTitle();
-    [0, 1, 2, 3, 4, 5, 6, 7, 'boss'].forEach(i => { new Image().src = `assets/c${i}.webp`; }); // 말할 때 그림이 늦게 뜨지 않게
-    setInterval(loop, 100); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', rv(D0)].forEach(i => { new Image().src = `assets/${i}.webp`; }); // 말할 때 그림이 늦게 뜨지 않게
+    setInterval(loop, 100); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); bgm(); });
     let w = wide(); addEventListener('resize', () => { if (wide() !== w) { w = wide(); openTab(null); } });
   }
   window.RentDay = { get s() { return s; }, open: acts };
